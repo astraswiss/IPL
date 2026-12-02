@@ -1,35 +1,41 @@
 # FACEIT Bot
 
-Dopo ogni partita FACEIT CS2 dei membri collegati, pubblica nel server un referto con risultato, stats e MVP.
+After every FACEIT CS2 match played by linked members, the bot posts a report in the server with the result, everyone's stats and the MVP.
 
-## Installazione sul Raspberry Pi
+## Install on a Raspberry Pi
 
 ```bash
 cd ~
-git clone https://github.com/astraswiss/faceitbot.git faceit-bot
+gh repo clone astraswiss/faceitbot faceit-bot
 cd faceit-bot
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env
-nano .env        # incolla DISCORD_TOKEN e FACEIT_API_KEY
-.venv/bin/python bot.py   # prova: deve scrivere "Online come ..."
+nano .env        # paste DISCORD_TOKEN and FACEIT_API_KEY
+.venv/bin/python bot.py   # test: it should print "Online as ..."
 ```
 
-Per tenerlo sempre acceso (anche dopo un riavvio):
+Keep it running (also after a reboot):
 
 ```bash
-# se il tuo utente non è "pi", cambia User e i percorsi nel file
+sed -i "s#User=pi#User=$USER#; s#/home/pi#$HOME#g" faceit-bot.service
 sudo cp faceit-bot.service /etc/systemd/system/
 sudo systemctl enable --now faceit-bot
-journalctl -u faceit-bot -f      # log
+journalctl -u faceit-bot -f      # logs
 ```
 
-## Uso su Discord
+Update:
 
-- `/canale` (admin) nel canale dove vuoi i referti
-- `/setup` (admin) pubblica il messaggio con il pulsante "Collega FACEIT"
-- `/link tuonick` oppure il pulsante: ognuno collega il suo account
-- `/unlink` scollega (gli admin: `/unlink @utente`)
-- `/ultima` referto immediato dell'ultima partita (per provare)
+```bash
+cd ~/faceit-bot && git pull && sudo systemctl restart faceit-bot
+```
 
-Il bot controlla le nuove partite ogni 3 minuti (`POLL_SECONDS`).
+## Discord commands
+
+- `/channel` (admin): run it in the channel where reports should go
+- `/setup` (admin): posts the message with the "Link FACEIT" button
+- `/link nickname` or the button: everyone links their own account
+- `/unlink`: unlink yourself (admins: `/unlink @user`)
+- `/last`: report of your latest match right away (good for testing)
+
+The bot checks for new matches every 3 minutes (`POLL_SECONDS`). A FACEIT account can only be linked to one member per server.

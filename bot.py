@@ -1,11 +1,11 @@
 """FACEIT match reports for Discord servers.
 
 Commands:
-  /setup           (admin) messaggio con il pulsante "Collega FACEIT"
-  /link nickname   collega il tuo account FACEIT
-  /unlink [utente] scollega (gli admin possono scollegare altri)
-  /canale          (admin) imposta il canale dove arrivano i referti
-  /ultima          mostra subito il referto della tua ultima partita
+  /setup           (admin) post the "Link FACEIT" button message
+  /link nickname   link your FACEIT account
+  /unlink [user]   unlink (admins can unlink others)
+  /channel         (admin) set the channel for match reports
+  /last            show the report of your latest match now
 """
 import asyncio
 import logging
@@ -47,7 +47,7 @@ async def build_report(guild_id: int, match_id: str) -> discord.Embed | None:
     won = ours[0]["won"]
     # If linked players are on both teams, report from the first one's perspective.
     color = discord.Color.green() if won else discord.Color.red()
-    title = f"{'✅ Vittoria' if won else '❌ Sconfitta'} su {m['map']} · {m['score']}"
+    title = f"{'✅ Win' if won else '❌ Loss'} on {m['map']} · {m['score']}"
     e = discord.Embed(
         title=title, color=color, url=f"https://www.faceit.com/it/cs2/room/{match_id}"
     )
@@ -121,27 +121,27 @@ async def do_link(guild_id: int, user_id: int, nickname: str) -> str:
     try:
         player = await faceit.player_by_nickname(nickname.strip())
     except FaceitError:
-        return "FACEIT non risponde, riprova tra poco."
+        return "FACEIT is not responding, try again in a moment."
     if not player or "cs2" not in (player.get("games") or {}):
-        return f"Non trovo **{nickname}** su FACEIT CS2."
+        return f"Can't find **{nickname}** on FACEIT CS2."
     pid = player["player_id"]
     owner = db.owner_of(guild_id, pid)
     if owner and owner != user_id:
-        return f"**{player['nickname']}** è già collegato a <@{owner}> in questo server."
+        return f"**{player['nickname']}** is already linked to <@{owner}> in this server."
     db.link(guild_id, user_id, pid, player["nickname"])
     if db.last_seen(pid) is None:
         recent = await faceit.recent_matches(pid, limit=1)
         if recent:
             db.set_last_seen(pid, recent[0]["match_id"])
     cs2 = player["games"]["cs2"]
-    msg = f"Collegato a **{player['nickname']}** (livello {cs2.get('skill_level')}, {cs2.get('faceit_elo')} elo)."
+    msg = f"Linked to **{player['nickname']}** (level {cs2.get('skill_level')}, {cs2.get('faceit_elo')} elo)."
     if not db.channel(guild_id):
-        msg += "\nUn admin deve ancora scegliere il canale con `/canale`."
+        msg += "\nAn admin still needs to pick the report channel with `/channel`."
     return msg
 
 
-class LinkModal(discord.ui.Modal, title="Collega FACEIT"):
-    nickname = discord.ui.TextInput(label="Il tuo nickname FACEIT", max_length=40)
+class LinkModal(discord.ui.Modal, title="Link FACEIT"):
+    nickname = discord.ui.TextInput(label="Your FACEIT nickname", max_length=40)
 
     async def on_submit(self, inter: discord.Interaction):
         await inter.response.defer(ephemeral=True)
@@ -153,71 +153,71 @@ class LinkView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)  # persistent: works after restarts
 
-    @discord.ui.button(label="Collega FACEIT", style=discord.ButtonStyle.primary,
+    @discord.ui.button(label="Link FACEIT", style=discord.ButtonStyle.primary,
                        emoji="🔗", custom_id="faceitbot:link")
     async def link_button(self, inter: discord.Interaction, _button: discord.ui.Button):
         await inter.response.send_modal(LinkModal())
 
 
-@tree.command(name="link", description="Collega il tuo account FACEIT")
-@app_commands.describe(nickname="Il tuo nickname FACEIT")
+@tree.command(name="link", description="Link your FACEIT account")
+@app_commands.describe(nickname="Your FACEIT nickname")
 async def link(inter: discord.Interaction, nickname: str):
     await inter.response.defer(ephemeral=True)
     await inter.followup.send(await do_link(inter.guild_id, inter.user.id, nickname), ephemeral=True)
 
 
-@tree.command(name="unlink", description="Scollega il tuo account FACEIT (gli admin possono scollegare altri)")
-@app_commands.describe(utente="Solo admin: l'utente da scollegare")
-async def unlink(inter: discord.Interaction, utente: discord.Member | None = None):
-    target = utente or inter.user
+@tree.command(name="unlink", description="Unlink your FACEIT account (admins can unlink others)")
+@app_commands.describe(user="Admins only: the user to unlink")
+async def unlink(inter: discord.Interaction, user: discord.Member | None = None):
+    target = user or inter.user
     if target.id != inter.user.id and not inter.user.guild_permissions.manage_guild:
-        await inter.response.send_message("Solo gli admin possono scollegare altri utenti.", ephemeral=True)
+        await inter.response.send_message("Only admins can unlink other users.", ephemeral=True)
         return
     ok = db.unlink(inter.guild_id, target.id)
     await inter.response.send_message(
-        f"{target.mention} scollegato." if ok else f"{target.mention} non era collegato.", ephemeral=True
+        f"{target.mention} unlinked." if ok else f"{target.mention} was not linked.", ephemeral=True
     )
 
 
-@tree.command(name="setup", description="Pubblica in questo canale il messaggio con il pulsante per collegarsi")
+@tree.command(name="setup", description="Post the message with the Link FACEIT button in this channel")
 @app_commands.default_permissions(manage_guild=True)
 async def setup(inter: discord.Interaction):
     e = discord.Embed(
-        title="🎮 Referti FACEIT",
+        title="🎮 FACEIT Match Reports",
         description=(
-            "Collega il tuo account FACEIT: dopo ogni partita il bot pubblica "
-            "risultato e stats qui nel server.\n\nClicca il pulsante e scrivi il tuo nickname."
+            "Link your FACEIT account: after every match the bot posts "
+            "the result and stats here in the server.\n\nClick the button and enter your nickname."
         ),
         color=discord.Color.orange(),
     )
     await inter.channel.send(embed=e, view=LinkView())
-    await inter.response.send_message("Fatto. Puoi fissare il messaggio nel canale.", ephemeral=True)
+    await inter.response.send_message("Done. You can pin the message in this channel.", ephemeral=True)
 
 
-@tree.command(name="canale", description="Imposta questo canale per i referti delle partite")
+@tree.command(name="channel", description="Set this channel for match reports")
 @app_commands.default_permissions(manage_guild=True)
-async def canale(inter: discord.Interaction):
+async def channel(inter: discord.Interaction):
     db.set_channel(inter.guild_id, inter.channel_id)
-    await inter.response.send_message("I referti arriveranno in questo canale. 👍")
+    await inter.response.send_message("Match reports will be posted in this channel. 👍")
 
 
-@tree.command(name="ultima", description="Referto della tua ultima partita FACEIT")
-async def ultima(inter: discord.Interaction):
+@tree.command(name="last", description="Report of your latest FACEIT match")
+async def last(inter: discord.Interaction):
     await inter.response.defer()
     links = {uid: pid for uid, pid, _ in db.guild_links(inter.guild_id)}
     pid = links.get(inter.user.id)
     if not pid:
-        await inter.followup.send("Prima collegati con `/link`.")
+        await inter.followup.send("Link your account first with `/link`.")
         return
     recent = await faceit.recent_matches(pid, limit=1)
     if not recent:
-        await inter.followup.send("Nessuna partita trovata.")
+        await inter.followup.send("No matches found.")
         return
     embed = await build_report(inter.guild_id, recent[0]["match_id"])
     if embed:
         await inter.followup.send(embed=embed)
     else:
-        await inter.followup.send("Stats non ancora disponibili.")
+        await inter.followup.send("Stats not available yet.")
 
 
 async def setup_hook():
@@ -232,7 +232,7 @@ async def on_ready():
     await tree.sync()
     if not poll.is_running():
         poll.start()
-    log.info("Online come %s in %d server", client.user, len(client.guilds))
+    log.info("Online as %s in %d servers", client.user, len(client.guilds))
 
 
 if __name__ == "__main__":
