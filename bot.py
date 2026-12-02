@@ -817,6 +817,60 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
     known = {_slug(c[1], c[4]) for c in _layout_channels()} | {c[0] for c in server_layout.LAYOUT}
     report["extra"] = [c.name for c in guild.channels if c.name not in known]
 
+    # Banners: the first message of a channel. Added later to an existing channel, the bot's own
+    # text/board below it are re-posted so the banner stays on top.
+    here = os.path.dirname(os.path.abspath(__file__))
+    for cname, rel in getattr(server_layout, "BANNERS", {}).items():
+        path = os.path.join(here, rel)
+        if cname not in ch or not os.path.exists(path):
+            continue
+        chan = ch[cname]
+        data = open(path, "rb").read()
+        h = hashlib.sha1(data).hexdigest()
+        rec = db.banner_msg(guild.id, chan.id)
+        fname = os.path.basename(path)
+        if rec and rec[1] == h:
+            continue
+        if rec:
+            try:
+                msg = await chan.fetch_message(rec[0])
+                await msg.edit(attachments=[discord.File(path, filename=fname)])
+                db.set_banner_msg(guild.id, chan.id, msg.id, h)
+                report["fixed"].append(f"banner #{cname}")
+                continue
+            except discord.NotFound:
+                pass
+        # New banner: clear the bot's messages below it so they come back after the image
+        if cname not in fresh:
+            old = db.content_msg(guild.id, chan.id)
+            if old:
+                try:
+                    await (await chan.fetch_message(old[0])).delete()
+                except discord.HTTPException:
+                    pass
+                db.drop_content_msg(guild.id, chan.id)
+            elif cname in server_layout.CONTENT:
+                # untracked text from an older setup: remove it, the content step re-posts it below
+                try:
+                    async for m in chan.history(limit=20, oldest_first=True):
+                        if m.author.id == client.user.id and m.content:
+                            await m.delete()
+                except (discord.HTTPException, AttributeError):
+                    pass
+            for board, drop in (("league", db.drop_league_board), ("classifica-elo", db.drop_leaderboard)):
+                if cname == board:
+                    rec_b = db.league_board(guild.id) if board == "league" else db.leaderboard(guild.id)
+                    if rec_b:
+                        try:
+                            await (await chan.fetch_message(rec_b[1])).delete()
+                        except discord.HTTPException:
+                            pass
+                    drop(guild.id)
+        msg = await chan.send(file=discord.File(path, filename=fname))
+        db.set_banner_msg(guild.id, chan.id, msg.id, h)
+        if cname not in fresh:
+            report["created"].append(f"banner #{cname}")
+
     # Bot-written content (welcome, rules, ...): posted once, then edited whenever the text changes
     def cid(n):
         return ch[n].id if n in ch else 0

@@ -290,3 +290,23 @@ class DB:
         self._ensure_content()
         self.c.execute("INSERT OR REPLACE INTO content_msgs VALUES (?,?,?,?)", (guild_id, channel_id, message_id, h))
         self.c.commit()
+
+    # --- channel banners ---
+    def _ensure_banner(self):
+        self.c.execute("CREATE TABLE IF NOT EXISTS banner_msgs (guild_id INTEGER, channel_id INTEGER, "
+                       "message_id INTEGER, hash TEXT, PRIMARY KEY (guild_id, channel_id))")
+
+    def banner_msg(self, guild_id, channel_id) -> tuple | None:
+        self._ensure_banner()
+        return self.c.execute("SELECT message_id, hash FROM banner_msgs WHERE guild_id=? AND channel_id=?",
+                              (guild_id, channel_id)).fetchone()
+
+    def set_banner_msg(self, guild_id, channel_id, message_id, h):
+        self._ensure_banner()
+        self.c.execute("INSERT OR REPLACE INTO banner_msgs VALUES (?,?,?,?)", (guild_id, channel_id, message_id, h))
+        self.c.commit()
+
+    def drop_content_msg(self, guild_id, channel_id):
+        self._ensure_content()
+        self.c.execute("DELETE FROM content_msgs WHERE guild_id=? AND channel_id=?", (guild_id, channel_id))
+        self.c.commit()

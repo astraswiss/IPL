@@ -34,6 +34,7 @@ Non crearli a mano su Discord: aggiungili in `server_layout.py`.
 - Stanza di testo: una riga in `LAYOUT`, es. `("eventi", "members_ro", "Tornei e serate")`.
 - Stanza vocale: `("Lobby", "members", None, "voice")`.
 - Testo fisso della stanza (benvenuto, regole, premi…): una voce in `CONTENT` (`{name}`, `{rules}`, `{verify}`, `{league}`, `{prizes}`, `{scout}`, `{comandi}`, `{compagni}` vengono sostituiti). Se il testo cambia, il bot **modifica il suo messaggio** nella stanza invece di scriverne uno nuovo. Nelle stanze dove scrivono i membri (profilo `members`) il messaggio viene anche **fissato** (pin). Non scrivere "1." all'inizio di un grassetto: Discord lo legge come lista e spezza le righe; metti il numero fuori dal grassetto con il punto protetto, nel codice Python `1\\. **Titolo**` (su Discord diventa "1. Titolo"). Icone ed emoji **solo nei titoli** (righe con `#`), mai nel testo sotto: per gli elenchi usa `•`.
+- Banner in cima alla stanza: un'immagine in `banners/` e una voce in `BANNERS`. Le immagini si rigenerano con `python3 tools/make_banners.py` (stile: verde #2EE59D su verde scuro #0B1A12, font Big Shoulders). Se il file cambia, il bot sostituisce l'immagine; se il banner è nuovo, ripubblica sotto di esso i messaggi del bot (testo, classifica) così resta in cima.
 - Ruolo: una voce in `ROLES`.
 - Profili di permesso: `public_ro`, `verify`, `members_ro` (scrive solo staff), `bot_ro` (scrive solo il bot), `members`, `staff`. Se ne serve uno nuovo, aggiungilo in `_overwrites()` in `bot.py`.
 
