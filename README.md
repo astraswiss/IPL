@@ -32,7 +32,7 @@ cd ~/faceit-bot && git pull && sudo systemctl restart faceit-bot
 
 ## Discord commands
 
-- `/setupserver name:<community name>` (admin, bot needs Administrator): builds the whole community: roles (Fondatore, Staff, Membro, notification roles), verification at the entrance (new people only see welcome, rules and verify until they accept), announcement channels only staff can write in, bot-only channels for reports and boards, notification role buttons, FACEIT link button, leaderboards and level roles. Safe to run again: it creates what is missing and re-applies permissions.
+- `/setupserver name:<community name>` (admin, bot needs Administrator): builds the whole community: roles (Fondatore, Staff, Membro, notification roles), a LEAGUE category (#league with the self-updating monthly table, #premi for prizes, #partite, #classifica-elo), verification at the entrance (new people only see welcome, rules and verify until they accept), announcement channels only staff can write in, bot-only channels for reports and boards, notification role buttons, FACEIT link button, leaderboards and level roles. Safe to run again: it creates what is missing and re-applies permissions.
 - `/channel` (admin): run it in the channel where reports should go
 - `/setup` (admin): posts the message with the "Link FACEIT" button
 - `/link nickname` or the button: everyone links their own account (admins: `/link nickname @user`)

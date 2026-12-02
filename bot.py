@@ -747,10 +747,6 @@ class PingRolesView(discord.ui.View):
     async def events(self, inter: discord.Interaction, _b: discord.ui.Button):
         await self._toggle(inter, "ping_events")
 
-    @discord.ui.button(label="10man", emoji="🔔", style=discord.ButtonStyle.secondary, custom_id="setup:ping_10man")
-    async def tenman(self, inter: discord.Interaction, _b: discord.ui.Button):
-        await self._toggle(inter, "ping_10man")
-
     @discord.ui.button(label="Cerco team", emoji="🔔", style=discord.ButtonStyle.secondary, custom_id="setup:ping_lfg")
     async def lfg(self, inter: discord.Interaction, _b: discord.ui.Button):
         await self._toggle(inter, "ping_lfg")
@@ -846,7 +842,8 @@ async def setupserver(inter: discord.Interaction, name: str = "la community"):
         return cname in new_channels
 
     # 3. Content and buttons in the new channels
-    fmt = dict(name=name, rules=ch["regole"].id, verify=ch["verifica"].id, matches=ch["partite"].id)
+    fmt = dict(name=name, rules=ch["regole"].id, verify=ch["verifica"].id, matches=ch["partite"].id,
+               league=ch["league"].id, prizes=ch["premi"].id)
     if fresh("benvenuto"):
         await ch["benvenuto"].send(server_layout.WELCOME.format(**fmt))
     if fresh("regole"):
@@ -855,19 +852,21 @@ async def setupserver(inter: discord.Interaction, name: str = "la community"):
         await ch["verifica"].send(server_layout.VERIFY.format(**fmt), view=VerifyView())
     if fresh("ruoli"):
         await ch["ruoli"].send(server_layout.ROLES_TEXT, view=PingRolesView())
+    if fresh("premi"):
+        await ch["premi"].send(server_layout.PRIZES.format(**fmt))
     if fresh("collega-faceit"):
         await ch["collega-faceit"].send(server_layout.LINK_TEXT.format(**fmt), view=LinkView())
 
     # 4. Features
     db.set_channel(guild.id, ch["partite"].id)
-    if not db.leaderboard(guild.id):
-        msg = await ch["classifiche"].send("Building the leaderboard…")
-        db.set_leaderboard(guild.id, ch["classifiche"].id, msg.id)
-        await update_leaderboard(guild)
     if not db.league_board(guild.id):
-        msg = await ch["classifiche"].send("Building the league table…")
-        db.set_league_board(guild.id, ch["classifiche"].id, msg.id)
+        msg = await ch["league"].send("Building the league table…")
+        db.set_league_board(guild.id, ch["league"].id, msg.id)
         await update_league_board(guild)
+    if not db.leaderboard(guild.id):
+        msg = await ch["classifica-elo"].send("Building the leaderboard…")
+        db.set_leaderboard(guild.id, ch["classifica-elo"].id, msg.id)
+        await update_leaderboard(guild)
     db.set_level_roles(guild.id, True)
     try:
         await sync_guild_levels(guild)

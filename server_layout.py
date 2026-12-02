@@ -8,7 +8,6 @@ ROLES = [
                "move_members", "manage_nicknames", "view_audit_log"]},
     {"key": "member", "name": "✅ Membro", "color": 0x95A5A6, "hoist": False, "perms": []},
     {"key": "ping_events", "name": "🔔 Eventi", "color": 0, "hoist": False, "perms": [], "mentionable": True},
-    {"key": "ping_10man", "name": "🔔 10man", "color": 0, "hoist": False, "perms": [], "mentionable": True},
     {"key": "ping_lfg", "name": "🔔 Cerco team", "color": 0, "hoist": False, "perms": [], "mentionable": True},
 ]
 
@@ -27,28 +26,27 @@ LAYOUT = [
     ]),
     ("📢 INFO", [
         ("annunci", "text", "members_ro", "Annunci ufficiali"),
-        ("eventi", "text", "members_ro", "10man, tornei e serate"),
         ("ruoli", "text", "bot_ro", "Scegli le notifiche che vuoi ricevere"),
         ("collega-faceit", "text", "bot_ro", "Collega il tuo account FACEIT"),
     ]),
-    ("🏆 FACEIT", [
+    ("🏆 LEAGUE", [
+        ("league", "text", "bot_ro", "Classifica del mese: +15 a vittoria, -9 a sconfitta. Si aggiorna da sola"),
+        ("premi", "text", "members_ro", "I premi del mese e i vincitori"),
         ("partite", "text", "bot_ro", "Il referto di ogni partita dei membri"),
-        ("classifiche", "text", "bot_ro", "Classifica elo e league del mese, aggiornate in automatico"),
-        ("scout", "text", "members", "Usa /scout con il link della match room prima del veto"),
+        ("classifica-elo", "text", "bot_ro", "Classifica elo del server, aggiornata in automatico"),
     ]),
     ("💬 COMMUNITY", [
         ("generale", "text", "members", "Chiacchiere su CS e non solo"),
         ("cerco-team", "text", "members", "Cerchi compagni? Scrivi livello, ruolo e orario"),
         ("clip", "text", "members", "Clutch, ace e momenti assurdi"),
         ("utility", "text", "members", "Smoke, flash e molotov: lineup e consigli"),
+        ("scout", "text", "members", "Usa /scout con il link della match room prima del veto"),
         ("off-topic", "text", "members", "Tutto il resto"),
     ]),
     ("🔊 VOCALI", [
         ("Lobby", "voice", "members", 0),
         ("Squadra 1", "voice", "members", 5),
         ("Squadra 2", "voice", "members", 5),
-        ("10man · Team A", "voice", "members", 5),
-        ("10man · Team B", "voice", "members", 5),
     ]),
     ("🛡️ STAFF", [
         ("staff-chat", "text", "staff", "Solo staff"),
@@ -60,13 +58,14 @@ LAYOUT = [
 WELCOME = """# Benvenuto in {name} 🇮🇹
 
 La community italiana di **Counter-Strike 2** su **FACEIT**.
-Qui si fanno squadre, si gioca insieme e ogni mese c'è una classifica con premi.
+
+🏆 **Ogni mese c'è la league:** ogni tua partita FACEIT vale punti, **+15** se vinci e **−9** se perdi. Chi chiude il mese in cima vince i **premi**.
 
 **Per entrare**
 1. Leggi le <#{rules}>
 2. Vai in <#{verify}>, clicca **Entra nella community** e accedi con FACEIT
 
-Dopo trovi tutto il resto: collegamento FACEIT, classifiche, scout e vocali. Buon game! 🎯"""
+Da lì in poi le tue partite contano da sole: classifica in <#{league}>, premi in <#{prizes}>. Buon game! 🎯"""
 
 RULES = """# Regole di {name} 📜
 
@@ -88,8 +87,7 @@ Entrando confermi di aver letto e accettato le <#{rules}>."""
 ROLES_TEXT = """## 🔔 Notifiche
 Scegli per cosa vuoi essere taggato. Clicca di nuovo per toglierla.
 
-🔔 **Eventi**: tornei, serate e annunci di eventi
-🔔 **10man**: quando si organizza una 10man
+🔔 **Eventi**: novità sulla league, premi e annunci
 🔔 **Cerco team**: quando qualcuno cerca compagni"""
 
 LINK_TEXT = """## 🎮 Collega il tuo FACEIT
@@ -97,5 +95,21 @@ Clicca il pulsante e scrivi il tuo nickname FACEIT.
 
 Da quel momento:
 • ogni tua partita compare in <#{matches}>
-• prendi punti nella **league del mese** (+15 vittoria, −9 sconfitta)
+• prendi punti nella **league del mese** (+15 vittoria, −9 sconfitta) e giochi per i premi
 • ricevi il ruolo con il tuo **livello FACEIT**"""
+
+PRIZES = """# 🎁 Premi della league
+
+A fine mese i primi della classifica in <#{league}> vincono:
+
+🥇 **1° posto**: _da definire_
+🥈 **2° posto**: _da definire_
+🥉 **3° posto**: _da definire_
+
+**Come funziona**
+• Conta ogni partita FACEIT CS2 giocata dopo esserti verificato: **+15** vittoria, **−9** sconfitta
+• La classifica si azzera il 1° di ogni mese
+• I vincitori vengono annunciati qui e taggati
+• Partecipare è gratis. Account condivisi, smurf o boosting = esclusione
+
+Lo staff contatta i vincitori per la consegna del premio."""
