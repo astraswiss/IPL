@@ -79,6 +79,7 @@ async def build_report(guild_id: int, match_id: str):
 
 # (guild_id, match_id) -> time first seen. Matches waiting for stats before posting.
 pending: dict[tuple[int, str], float] = {}
+live_test_seen: dict[str, tuple] = {}
 
 
 async def process_pending():
@@ -114,6 +115,18 @@ async def poll():
         except FaceitError as ex:
             log.warning("history failed for %s: %s", player_id, ex)
             continue
+        # LIVE TEST: log what FACEIT returns for the newest match whenever it changes,
+        # to find out if ongoing matches show up in the history.
+        if matches:
+            top = matches[0]
+            sig = (top.get("match_id"), top.get("status"))
+            if live_test_seen.get(player_id) != sig:
+                live_test_seen[player_id] = sig
+                log.info(
+                    "LIVE-TEST %s: newest match %s status=%s started_at=%s finished_at=%s",
+                    player_id[:8], top.get("match_id"), top.get("status"),
+                    top.get("started_at"), top.get("finished_at"),
+                )
         finished = [x for x in matches if x.get("status", "").upper() == "FINISHED"]
         if not finished:
             continue
