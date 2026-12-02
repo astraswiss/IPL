@@ -24,7 +24,7 @@ Bot Discord della community **IPL – Italian Pro League** (CS2 su FACEIT). Gira
 | `configura.py` | Chiede e salva nel `.env` i valori del login FACEIT |
 | `update.sh` | Aggiornamento automatico da GitHub (cron ogni 2 minuti) |
 
-Comandi Discord: `/collega`, `/scollega`, `/ultima`, `/scout`, `/league`, `/punti` (staff), `/sincronizza` (admin: applica il layout senza cancellare), `/setupserver` (admin: **cancella tutti i canali** e ricostruisce il server).
+Comandi Discord: `/collega`, `/scollega`, `/ultima`, `/scout`, `/league`, `/punti` (solo fondatore), `/sincronizza` (admin: applica il layout senza cancellare), `/setupserver` (admin: **cancella tutti i canali** e ricostruisce il server).
 
 ## Aggiungere stanze o ruoli, cambiare i testi
 
@@ -82,7 +82,7 @@ Funziona in produzione sul server **IPL – Italian Pro League**:
 1. Lanciare `/sincronizza` una volta nel server (i server creati prima della sincronizzazione non sono ancora "gestiti").
 2. Attivare "Server Members Intent" nel Developer Portal, poi `MEMBERS_INTENT=1` nel `.env` e riavvio.
 3. Decidere i premi del primo mese e scriverli in `PRIZES` (oggi dice "Premi in arrivo"; il bot aggiorna da solo il messaggio in #premi).
-3b. Lo 🛡️ Staff non ha `manage_guild`, quindi non vede `/punti` e non può `/scollega` altri utenti: oggi li usa solo il Fondatore. Da decidere col proprietario (tocca i punti).
+3b. Deciso il 2 dicembre 2026: `/punti` e `/scollega` di altri utenti restano **solo al Fondatore** (lo Staff non ha `manage_guild` di proposito).
 4. **#partite con tanti giocatori**: proposta di pubblicare solo i momenti speciali (partite con 2+ membri insieme, ACE, 4K, clutch 1v2, 30+ kill, smurf) più un riepilogo serale alle 23. Non ancora deciso.
 5. Avviso sul telefono se il bot va offline (es. healthchecks.io o Uptime Kuma sul server Hetzner). Non ancora deciso.
 6. Idee scartate di proposito, da non reintrodurre senza richiesta: referral, foto profilo FACEIT sulla card, rating (FACEIT o HLTV), commento ironico sulla card, collegamento tramite nickname, 10man. (I vocali sono stati aggiunti su richiesta del proprietario il 2 dicembre 2026.)

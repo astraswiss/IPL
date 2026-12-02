@@ -294,12 +294,12 @@ async def collega(inter: discord.Interaction):
     await send_login_link(inter)
 
 
-@tree.command(name="scollega", description="Scollega il tuo account FACEIT (lo staff può scollegare altri)")
-@app_commands.describe(utente="Solo staff: l'utente da scollegare")
+@tree.command(name="scollega", description="Scollega il tuo account FACEIT (il fondatore può scollegare altri)")
+@app_commands.describe(utente="Solo fondatore: l'utente da scollegare")
 async def scollega(inter: discord.Interaction, utente: discord.Member | None = None):
     target = utente or inter.user
     if target.id != inter.user.id and not inter.user.guild_permissions.manage_guild:
-        await inter.response.send_message("Solo lo staff può scollegare altri utenti.", ephemeral=True)
+        await inter.response.send_message("Solo il fondatore può scollegare altri utenti.", ephemeral=True)
         return
     await inter.response.defer(ephemeral=True)
     ok = db.unlink(inter.guild_id, target.id)
@@ -557,7 +557,7 @@ async def update_league_board(guild: discord.Guild):
         db.drop_league_board(guild.id)
 
 
-@tree.command(name="punti", description="Solo staff: aggiungi o togli punti league a un membro")
+@tree.command(name="punti", description="Solo fondatore: aggiungi o togli punti league a un membro")
 @app_commands.describe(utente="Il membro", punti="Punti da aggiungere (negativo per togliere)", motivo="Perché")
 @app_commands.default_permissions(manage_guild=True)
 async def punti(inter: discord.Interaction, utente: discord.Member, punti: int, motivo: str):
