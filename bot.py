@@ -16,12 +16,13 @@ import os
 import time
 
 import discord
+from PIL import Image
 from discord import app_commands
 from discord.ext import tasks
 from dotenv import load_dotenv
 
 from badges import badges_for
-from card import render_card, render_leaderboard, render_league, render_scout
+from card import render_card, render_leaderboard, render_league, render_prizes, render_scout
 from db import DB
 import oauth
 import scout
@@ -637,8 +638,52 @@ def it_date(ts: float, with_time: bool = False) -> str:
     return s + (f" {t.tm_hour:02d}:{t.tm_min:02d}" if with_time else "")
 
 
+PRIZE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prizes")
+prize_sig: dict[int, tuple] = {}   # guild_id -> what the #premi image shows now (skip identical re-uploads)
+
+
+def days_left_in_month(now: float | None = None) -> int:
+    """Whole days after today until the month ends (0 on the last day)."""
+    import calendar
+    t = time.localtime(now if now is not None else time.time())
+    return calendar.monthrange(t.tm_year, t.tm_mon)[1] - t.tm_mday
+
+
+async def update_prize_board(guild: discord.Guild):
+    """Attach the podium image (prizes + who is on the podium now) to the bot's #premi message."""
+    if not server_layout.PRIZE_LIST:
+        return
+    chan = discord.utils.get(guild.text_channels, name="premi")
+    rec = db.content_msg(guild.id, chan.id) if chan else None
+    if not rec:
+        return
+    month = time.strftime("%Y-%m")
+    rows = league_rows(guild, month)
+    days = days_left_in_month()
+    sig = (month, days, tuple((r["nickname"], r["points"]) for r in rows[:3]),
+           tuple(tuple(sorted(p.items())) for p in server_layout.PRIZE_LIST))
+    if prize_sig.get(guild.id) == sig:
+        return
+    pictures = {}
+    for p in server_layout.PRIZE_LIST:
+        path = os.path.join(PRIZE_DIR, f"{p['place']}.png")
+        if os.path.exists(path):
+            pictures[p["place"]] = Image.open(path).convert("RGBA")
+    png = await asyncio.to_thread(render_prizes, month_label(month), days, server_layout.PRIZE_LIST, rows, pictures)
+    try:
+        msg = await chan.fetch_message(rec[0])
+        await msg.edit(attachments=[discord.File(png, filename="premi.png")])
+        prize_sig[guild.id] = sig
+    except discord.HTTPException as ex:
+        log.warning("could not update the #premi image: %s", ex)
+
+
 async def update_league_board(guild: discord.Guild):
     """Re-render the self-updating league message (always the current month)."""
+    try:
+        await update_prize_board(guild)
+    except Exception:
+        log.exception("prize board refresh failed")
     entry = db.league_board(guild.id)
     if not entry:
         return
@@ -1125,6 +1170,10 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
         await update_leaderboard(guild)
     db.set_level_roles(guild.id, True)
     report["channels"] = ch
+    try:
+        await update_prize_board(guild)
+    except Exception:
+        log.exception("prize board refresh failed")
     return report
 
 

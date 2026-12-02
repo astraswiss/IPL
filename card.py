@@ -385,3 +385,77 @@ def render_scout(title: str, subtitle: str, players: list[dict], maps: list[tupl
     img.save(buf, "PNG", optimize=True)
     buf.seek(0)
     return buf
+
+
+# --- #premi image -------------------------------------------------------------
+
+SILVER = (192, 198, 210)
+BRONZE = (205, 127, 50)
+
+
+def render_prizes(month_label: str, days_left: int, prizes: list[dict], rows: list[dict],
+                  pictures: dict | None = None) -> io.BytesIO:
+    """Podium of the month's prizes. prizes: [{place, weapon, skin, wear}] (places 1-3);
+    rows: league rows (best first) to show who would win right now; pictures: place -> RGBA image."""
+    pictures = pictures or {}
+    podium = sorted((p for p in prizes if p["place"] <= 3), key=lambda p: p["place"])
+    medal = {1: GOLD, 2: SILVER, 3: BRONZE}
+    head_h = 290
+    col_w, gap = 344, 20
+    card_h = 520
+    lift = {1: 0, 2: 50, 3: 80}                       # podium effect: 1st highest
+    top = head_h + 24
+    h = top + card_h + max(lift.values()) + 110
+    img = Image.new("RGB", (W, h), B_BG)
+    d = ImageDraw.Draw(img)
+    for x in range(760, W + 400, 46):
+        d.line([(x, 250), (x + 160, 0)], fill=B_PANEL, width=14)
+    d.text((PAD, 66), "IPL", font=_bs(48), fill=B_GREEN, anchor="lm")
+    d.text((PAD - 4, 160), "PREMI", font=_bs(124), fill=B_TEXT, anchor="lm")
+    left = ("ultimo giorno!" if days_left <= 0 else "finisce domani" if days_left == 1
+            else f"finisce tra {days_left} giorni")
+    d.text((PAD, 242), f"League di {month_label} · {left}", font=_font("Inter-SemiBold.otf", 30),
+           fill=B_GREEN, anchor="lm")
+
+    xs = {2: PAD, 1: PAD + col_w + gap, 3: PAD + 2 * (col_w + gap)}
+    hold_font = _font("Inter-SemiBold.otf", 22)
+    for p in podium:
+        n = p["place"]
+        col = medal[n]
+        x0, y0 = xs[n], top + lift[n]
+        x1, y1 = x0 + col_w, y0 + card_h
+        cx = (x0 + x1) / 2
+        d.rounded_rectangle([x0, y0, x1, y1], radius=20, fill=B_PANEL2 if n == 1 else B_PANEL,
+                            outline=col, width=4 if n == 1 else 2)
+        d.text((cx, y0 + 58), f"{n}°", font=_bs(76), fill=col, anchor="mm")
+        # picture area
+        box_y, box_h = y0 + 110, 170
+        pic = pictures.get(n)
+        if pic is not None:
+            pic = pic.copy()
+            bb = pic.getbbox()
+            if bb:
+                pic = pic.crop(bb)
+            pic.thumbnail((col_w - 40, box_h), Image.LANCZOS)
+            img.paste(pic, (int(cx - pic.width / 2), int(box_y + (box_h - pic.height) / 2)), pic)
+        ty = box_y + box_h + 28
+        d.text((cx, ty), p["weapon"].upper(), font=_bs(28), fill=B_MUTED, anchor="mm")
+        d.text((cx, ty + 42), _fit(d, p["skin"].upper(), _bs(44), col_w - 30), font=_bs(44), fill=col, anchor="mm")
+        d.text((cx, ty + 84), p["wear"], font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="mm")
+        # who would win it right now
+        hy = y1 - 44
+        d.rounded_rectangle([x0 + 18, hy - 24, x1 - 18, hy + 24], radius=24, fill=B_BG)
+        if len(rows) >= n:
+            r = rows[n - 1]
+            who, wcol = f"{r['nickname']} · {r['points']} pt", B_GREEN
+        else:
+            who, wcol = "posto libero", B_MUTED
+        d.text((cx, hy), _fit(d, who, hold_font, col_w - 70), font=hold_font, fill=wcol, anchor="mm")
+
+    d.text((PAD, h - 50), "Premi in skin CS2 · li consegna lo staff dopo l'annuncio del 1° del mese",
+           font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="lm")
+    d.rectangle([0, h - 10, W, h], fill=B_GREEN)
+    buf = io.BytesIO()
+    img.save(buf, "PNG", optimize=True)
+    buf.seek(0)
+    return buf

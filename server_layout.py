@@ -94,11 +94,17 @@ Clicca il pulsante e accedi con il tuo **account FACEIT**. In pochi secondi:
 
 Verificandoti confermi di aver letto e accettato le <#{rules}>."""
 
+# Prizes of the month, shown as a podium image under the #premi text (pictures in prizes/<place>.png).
+# To change a prize: edit the line and replace the picture (official item image, transparent PNG).
+PRIZE_LIST = [
+    {"place": 1, "weapon": "AWP", "skin": "Asiimov", "wear": "Field-Tested"},
+    {"place": 2, "weapon": "AK-47", "skin": "Nightwish", "wear": "Field-Tested"},
+    {"place": 3, "weapon": "AK-47", "skin": "Frontside Misty", "wear": "Field-Tested"},
+]
+
 PRIZES = """# 🎁 Premi della league
 
-A fine mese i primi tre della classifica in <#{league}> vincono i premi del mese.
-
-**Premi in arrivo:** li annunciamo qui a breve!
+A fine mese i primi tre della classifica in <#{league}> vincono le skin qui sotto. L'immagine si aggiorna da sola e mostra chi è sul podio in questo momento.
 
 **Come funziona**
 • Conta ogni partita FACEIT CS2 giocata dopo esserti verificato: **+15** se vinci, **−9** se perdi. I punti non scendono mai sotto lo 0

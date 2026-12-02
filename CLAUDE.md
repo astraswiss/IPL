@@ -83,7 +83,7 @@ Funziona in produzione sul server **IPL – Italian Pro League**:
 
 1. Lanciare `/sincronizza` una volta nel server (i server creati prima della sincronizzazione non sono ancora "gestiti").
 2. Attivare "Server Members Intent" nel Developer Portal, poi `MEMBERS_INTENT=1` nel `.env` e riavvio.
-3. Decidere i premi del primo mese e scriverli in `PRIZES` (oggi dice "Premi in arrivo"; il bot aggiorna da solo il messaggio in #premi).
+3. Premi decisi il 2 dicembre 2026: solo 3 skin (1° AWP | Asiimov, 2° AK-47 | Nightwish, 3° AK-47 | Frontside Misty), niente prezzi sull'immagine. Sono in `PRIZE_LIST` di `server_layout.py`, foto in `prizes/<posto>.png` (immagini ufficiali con sfondo trasparente, prese da `website/img/skins/<arma>-<paint_index>.png` del repo GitHub Nereziel/cs2-WeaponPaints; il paint_index si trova nel `skins.json` di ByMykel/CSGO-API). Il bot attacca al messaggio di #premi l'immagine podio (`render_prizes`) con chi è sul podio adesso e il conto alla rovescia, e la rifà solo se cambia qualcosa.
 3b. Deciso il 2 dicembre 2026: `/punti` e `/scollega` di altri utenti restano **solo al Fondatore** (lo Staff non ha `manage_guild` di proposito).
 4. **#partite con tanti giocatori**: proposta di pubblicare solo i momenti speciali (partite con 2+ membri insieme, ACE, 4K, clutch 1v2, 30+ kill, smurf) più un riepilogo serale alle 23. Non ancora deciso.
 5. Avviso sul telefono se il bot va offline (es. healthchecks.io o Uptime Kuma sul server Hetzner). Non ancora deciso.
