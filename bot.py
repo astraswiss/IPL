@@ -24,9 +24,8 @@ load_dotenv()
 DISCORD_TOKEN = os.environ["DISCORD_TOKEN"]
 FACEIT_API_KEY = os.environ["FACEIT_API_KEY"]
 POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "120"))
-# The public FACEIT API doesn't return FACEIT Rating (the card uses an HLTV 1.0-style rating),
-# so by default don't wait; set RATING_WAIT_MINUTES if FACEIT ever adds it.
-RATING_WAIT_SECONDS = int(os.environ.get("RATING_WAIT_MINUTES", "0")) * 60
+# How long to keep retrying a match whose stats FACEIT hasn't published yet.
+STATS_RETRY_SECONDS = 20 * 60
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("bot")
@@ -39,10 +38,10 @@ client = discord.Client(intents=intents)
 tree = app_commands.CommandTree(client)
 
 
-WAIT = "wait"  # stats or rating not ready yet
+WAIT = "wait"  # stats not ready yet
 
 
-async def build_report(guild_id: int, match_id: str, need_rating: bool = False):
+async def build_report(guild_id: int, match_id: str):
     """Returns kwargs for channel.send() (mentions, PNG card, link button),
     WAIT if the data isn't ready yet, or None if there is nothing to post."""
     raw = await faceit.match_stats(match_id)
@@ -53,21 +52,13 @@ async def build_report(guild_id: int, match_id: str, need_rating: bool = False):
     ours = [dict(p, user_id=linked[pid], player_id=pid) for pid, p in m["players"].items() if pid in linked]
     if not ours:
         return None
-    if need_rating and any(p.get("rating") is None for p in ours):
-        return WAIT
 
     # If linked players are on both teams, report from the first one's perspective.
     won = ours[0]["won"]
     ours.sort(key=lambda x: x["kills"], reverse=True)
     mvp = None
     if len(ours) > 1:
-        if all(p.get("rating") is not None for p in ours):
-            mvp = max(ours, key=lambda p: p["rating"])["nickname"]
-        else:
-            mvp = max(ours, key=lambda p: p["adr"] + p["kd"] * 30 + p["mvps"] * 3)["nickname"]
-    avatars = await asyncio.gather(*(faceit.avatar(p["player_id"]) for p in ours))
-    for p, a in zip(ours, avatars):
-        p["avatar"] = a
+        mvp = max(ours, key=lambda p: p["adr"] + p["kd"] * 30 + p["mvps"] * 3)["nickname"]
     png = render_card({"map": m["map"], "score": m["score"], "won": won}, ours, mvp)
 
     view = discord.ui.View()
@@ -82,7 +73,7 @@ async def build_report(guild_id: int, match_id: str, need_rating: bool = False):
     }
 
 
-# (guild_id, match_id) -> time first seen. Matches waiting for stats/rating before posting.
+# (guild_id, match_id) -> time first seen. Matches waiting for stats before posting.
 pending: dict[tuple[int, str], float] = {}
 
 
@@ -97,12 +88,12 @@ async def process_pending():
             pending.pop(key, None)
             continue
         try:
-            report = await build_report(guild_id, match_id, need_rating=waited < RATING_WAIT_SECONDS)
+            report = await build_report(guild_id, match_id)
         except FaceitError as ex:
             log.warning("stats failed %s: %s", match_id, ex)
             continue
         if report == WAIT:
-            if waited > RATING_WAIT_SECONDS * 2:
+            if waited > STATS_RETRY_SECONDS:
                 log.warning("giving up on %s: stats never arrived", match_id)
                 pending.pop(key, None)
             continue
