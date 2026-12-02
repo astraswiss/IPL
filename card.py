@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 FONTS = Path(__file__).parent / "fonts"
 W = 1200
 PAD = 48
-ROW_H = 76
+ROW_H = 66
 HEADER_H = 210
 COLS_H = 46
 FOOT_H = 64
@@ -35,9 +35,14 @@ def _kd_color(kd: float):
     return TEXT
 
 
-def render_card(match: dict, players: list[dict], mvp_nick: str | None) -> io.BytesIO:
-    """match: {map, score, won}; players: dicts with nickname/kills/deaths/assists/kd/adr/hs."""
-    h = HEADER_H + COLS_H + ROW_H * len(players) + FOOT_H + PAD
+TEAM_H = 56
+
+
+def render_card(match: dict, teams: list[dict], mvp_nick: str | None) -> io.BytesIO:
+    """match: {map, score, won}; teams: [{score, players}] with our team first.
+    Players: nickname/kills/deaths/assists/kd/adr/hs, optional badges and linked=True."""
+    n_rows = sum(len(t["players"]) for t in teams)
+    h = HEADER_H + COLS_H + TEAM_H * len(teams) + ROW_H * n_rows + 16 * (len(teams) - 1) + FOOT_H + PAD
     img = Image.new("RGB", (W, h), BG)
     d = ImageDraw.Draw(img)
     accent = WIN if match["won"] else LOSS
@@ -53,8 +58,8 @@ def render_card(match: dict, players: list[dict], mvp_nick: str | None) -> io.By
 
     # Column headers
     xs = {"kda": 640, "kd": 810, "adr": 950, "hs": 1090}
-    cols = [("PLAYER", PAD + 24, "l"), ("K / D / A", xs["kda"], "c")]
-    cols += [("K/D", xs["kd"], "c"), ("ADR", xs["adr"], "c"), ("HS%", xs["hs"], "c")]
+    cols = [("PLAYER", PAD + 24, "l"), ("K / D / A", xs["kda"], "c"),
+            ("K/D", xs["kd"], "c"), ("ADR", xs["adr"], "c"), ("HS%", xs["hs"], "c")]
     y = HEADER_H
     hf = _font("Inter-SemiBold.otf", 20)
     for label, x, align in cols:
@@ -62,37 +67,49 @@ def render_card(match: dict, players: list[dict], mvp_nick: str | None) -> io.By
         d.text((x - tw / 2 if align == "c" else x, y + 10), label, font=hf, fill=MUTED)
     y += COLS_H
 
-    # Player rows
-    nf = _font("Inter-SemiBold.otf", 30)
-    vf = _font("Inter-Medium.otf", 30)
-    for i, p in enumerate(players):
-        d.rounded_rectangle([PAD, y, W - PAD, y + ROW_H - 8], radius=12,
-                            fill=PANEL if i % 2 == 0 else PANEL_ALT)
-        cy = y + (ROW_H - 8) / 2
-        name = p["nickname"]
-        name_x = PAD + 24
-        d.text((name_x, cy), name, font=nf, fill=TEXT, anchor="lm")
-        tags = [("MVP", GOLD)] if mvp_nick and name == mvp_nick else []
-        tags += p.get("badges", [])
-        bf = _font("InterDisplay-Black.otf", 18)
-        nx = name_x + d.textlength(name, font=nf) + 16
-        limit = xs["kda"] - 110  # keep clear of the K/D/A column
-        for label, color in tags:
-            bw = d.textlength(label, font=bf) + 20
-            if nx + bw > limit:
-                break
-            d.rounded_rectangle([nx, cy - 15, nx + bw, cy + 15], radius=8, fill=color)
-            d.text((nx + bw / 2, cy), label, font=bf, fill=BG, anchor="mm")
-            nx += bw + 8
-        values = [(f"{p['kills']} / {p['deaths']} / {p['assists']}", xs["kda"], TEXT)]
-        values += [
-            (f"{p['kd']:.2f}", xs["kd"], _kd_color(p["kd"])),
-            (f"{p['adr']:.0f}", xs["adr"], TEXT),
-            (f"{p['hs']}%", xs["hs"], TEXT),
-        ]
-        for text, x, color in values:
-            d.text((x, cy), text, font=vf, fill=color, anchor="mm")
-        y += ROW_H
+    nf = _font("Inter-SemiBold.otf", 28)
+    vf = _font("Inter-Medium.otf", 28)
+    bf = _font("InterDisplay-Black.otf", 17)
+    tf = _font("InterDisplay-Black.otf", 22)
+    for ti, team in enumerate(teams):
+        ours = ti == 0
+        team_won = match["won"] if ours else not match["won"]
+        tcol = WIN if team_won else LOSS
+        label = "YOUR TEAM" if ours else "OPPONENTS"
+        d.rectangle([PAD, y + 14, PAD + 6, y + TEAM_H - 14], fill=tcol)
+        d.text((PAD + 20, y + TEAM_H / 2), f"{label}  ·  {team['score']}", font=tf, fill=tcol, anchor="lm")
+        y += TEAM_H
+        for i, p in enumerate(team["players"]):
+            linked = p.get("linked")
+            fill = (40, 45, 58) if linked else (PANEL if i % 2 == 0 else PANEL_ALT)
+            d.rounded_rectangle([PAD, y, W - PAD, y + ROW_H - 8], radius=12, fill=fill)
+            if linked:
+                d.rounded_rectangle([PAD, y, PAD + 6, y + ROW_H - 8], radius=3, fill=ORANGE)
+            cy = y + (ROW_H - 8) / 2
+            name = p["nickname"]
+            name_x = PAD + 24
+            d.text((name_x, cy), name, font=nf, fill=TEXT if linked else (200, 204, 214), anchor="lm")
+            tags = [("MVP", GOLD)] if mvp_nick and name == mvp_nick else []
+            tags += p.get("badges", [])
+            nx = name_x + d.textlength(name, font=nf) + 14
+            limit = xs["kda"] - 105  # keep clear of the K/D/A column
+            for blabel, color in tags:
+                bw = d.textlength(blabel, font=bf) + 18
+                if nx + bw > limit:
+                    break
+                d.rounded_rectangle([nx, cy - 14, nx + bw, cy + 14], radius=7, fill=color)
+                d.text((nx + bw / 2, cy), blabel, font=bf, fill=BG, anchor="mm")
+                nx += bw + 7
+            values = [
+                (f"{p['kills']} / {p['deaths']} / {p['assists']}", xs["kda"], TEXT),
+                (f"{p['kd']:.2f}", xs["kd"], _kd_color(p["kd"])),
+                (f"{p['adr']:.0f}", xs["adr"], TEXT),
+                (f"{p['hs']}%", xs["hs"], TEXT),
+            ]
+            for text, x, color in values:
+                d.text((x, cy), text, font=vf, fill=color, anchor="mm")
+            y += ROW_H
+        y += 16
 
     # Footer
     ff = _font("Inter-Medium.otf", 20)

@@ -56,15 +56,20 @@ async def build_report(guild_id: int, match_id: str):
         return None
 
     everyone = list(m["players"].values())
-    for p in ours:
+    for pid, p in m["players"].items():
         p["badges"] = badges_for(p, everyone)
-    # If linked players are on both teams, report from the first one's perspective.
+        p["linked"] = pid in linked
+    # Our team first. If linked players are on both teams, use the first one's side.
+    our_team = ours[0]["team_id"]
+    team_ids = [our_team] + [t for t in m["teams"] if t != our_team]
+    teams = []
+    for tid in team_ids:
+        members = sorted((p for p in everyone if p["team_id"] == tid), key=lambda x: x["kills"], reverse=True)
+        teams.append({"score": m["teams"].get(tid, {}).get("score", 0), "players": members})
     won = ours[0]["won"]
-    ours.sort(key=lambda x: x["kills"], reverse=True)
-    mvp = None
-    if len(ours) > 1:
-        mvp = max(ours, key=lambda p: p["adr"] + p["kd"] * 30 + p["mvps"] * 3)["nickname"]
-    png = render_card({"map": m["map"], "score": m["score"], "won": won}, ours, mvp)
+    mvp = max(everyone, key=lambda p: p["adr"] + p["kd"] * 30 + p["mvps"] * 3)["nickname"]
+    score = " / ".join(str(t["score"]) for t in teams)
+    png = render_card({"map": m["map"], "score": score, "won": won}, teams, mvp)
 
     view = discord.ui.View()
     view.add_item(discord.ui.Button(

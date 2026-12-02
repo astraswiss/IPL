@@ -62,8 +62,15 @@ def parse_stats(stats: dict) -> dict | None:
         n_rounds = 0
 
     players = {}
+    teams = {}
     for team in rnd.get("teams", []):
         team_id = team.get("team_id")
+        ts = team.get("team_stats", {})
+        try:
+            final = int(ts.get("Final Score", 0) or 0)
+        except (TypeError, ValueError):
+            final = 0
+        teams[team_id] = {"name": ts.get("Team", "?"), "score": final}
         for p in team.get("players", []):
             s = p.get("player_stats", {})
             def num(key, default=0.0):
@@ -96,4 +103,5 @@ def parse_stats(stats: dict) -> dict | None:
         "score": rs.get("Score", "?"),
         "rounds": n_rounds,
         "players": players,
+        "teams": teams,
     }
