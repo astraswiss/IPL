@@ -17,6 +17,7 @@ from discord import app_commands
 from discord.ext import tasks
 from dotenv import load_dotenv
 
+from badges import badges_for
 from card import render_card
 from db import DB
 from faceit import Faceit, FaceitError, parse_stats
@@ -53,6 +54,9 @@ async def build_report(guild_id: int, match_id: str):
     if not ours:
         return None
 
+    everyone = list(m["players"].values())
+    for p in ours:
+        p["badges"] = badges_for(p, everyone)
     # If linked players are on both teams, report from the first one's perspective.
     won = ours[0]["won"]
     ours.sort(key=lambda x: x["kills"], reverse=True)

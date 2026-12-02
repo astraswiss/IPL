@@ -72,12 +72,18 @@ def render_card(match: dict, players: list[dict], mvp_nick: str | None) -> io.By
         name = p["nickname"]
         name_x = PAD + 24
         d.text((name_x, cy), name, font=nf, fill=TEXT, anchor="lm")
-        if mvp_nick and name == mvp_nick:
-            nx = name_x + d.textlength(name, font=nf) + 16
-            bf = _font("InterDisplay-Black.otf", 18)
-            bw = d.textlength("MVP", font=bf) + 20
-            d.rounded_rectangle([nx, cy - 15, nx + bw, cy + 15], radius=8, fill=GOLD)
-            d.text((nx + bw / 2, cy), "MVP", font=bf, fill=BG, anchor="mm")
+        tags = [("MVP", GOLD)] if mvp_nick and name == mvp_nick else []
+        tags += p.get("badges", [])
+        bf = _font("InterDisplay-Black.otf", 18)
+        nx = name_x + d.textlength(name, font=nf) + 16
+        limit = xs["kda"] - 110  # keep clear of the K/D/A column
+        for label, color in tags:
+            bw = d.textlength(label, font=bf) + 20
+            if nx + bw > limit:
+                break
+            d.rounded_rectangle([nx, cy - 15, nx + bw, cy + 15], radius=8, fill=color)
+            d.text((nx + bw / 2, cy), label, font=bf, fill=BG, anchor="mm")
+            nx += bw + 8
         values = [(f"{p['kills']} / {p['deaths']} / {p['assists']}", xs["kda"], TEXT)]
         values += [
             (f"{p['kd']:.2f}", xs["kd"], _kd_color(p["kd"])),

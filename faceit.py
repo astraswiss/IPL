@@ -80,6 +80,13 @@ def parse_stats(stats: dict) -> dict | None:
                 "adr": num("ADR"),
                 "hs": int(num("Headshots %")),
                 "mvps": int(num("MVPs")),
+                "k4": int(num("Quadro Kills")),
+                "k5": int(num("Penta Kills")),
+                "clutch_1v2": int(num("1v2Wins")),
+                "first_kills": int(num("First Kills")),
+                "flashed": int(num("Enemies Flashed")),
+                "knife": int(num("Knife Kills")),
+                "zeus": int(num("Zeus Kills")),
             }
     return {
         "map": rs.get("Map", "?").replace("de_", "").capitalize(),
