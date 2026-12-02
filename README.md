@@ -37,6 +37,8 @@ cd ~/faceit-bot && git pull && sudo systemctl restart faceit-bot
 - `/link nickname` or the button: everyone links their own account (admins: `/link nickname @user`)
 - `/unlink`: unlink yourself (admins: `/unlink @user`)
 - `/last`: report of your latest match right away (good for testing)
+- `/leaderboard` (admin): posts an elo leaderboard image that updates itself every 10 minutes and after every match
+- `/scout link-of-match-room`: before the veto, shows every opponent (level, elo, win rate, K/D, form, best/worst map, smurf check) and suggests which maps to ban and pick
 - `/levelroles on` (admin): every linked member gets a colored **FACEIT Level X** role, updated every 10 minutes. The bot needs the **Manage Roles** permission and its role must be above the level roles.
 
 The bot checks for new matches every 2 minutes (`POLL_SECONDS`). A FACEIT account can only be linked to one member per server.

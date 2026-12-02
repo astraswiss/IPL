@@ -18,8 +18,9 @@ from discord.ext import tasks
 from dotenv import load_dotenv
 
 from badges import badges_for
-from card import render_card
+from card import render_card, render_leaderboard
 from db import DB
+import scout
 import smurf
 from roles import apply_level, ensure_roles, role_name
 from faceit import Faceit, FaceitError, parse_stats
@@ -132,6 +133,7 @@ async def process_pending():
             meta = report.pop("meta", {})
             await channel.send(**report)
             asyncio.create_task(watch_opponents(guild_id, match_id, meta))
+            asyncio.create_task(_safe_leaderboard(guild_id))
 
 
 @tasks.loop(seconds=POLL_SECONDS)
@@ -311,29 +313,73 @@ async def refresh_member_level(guild_id: int, user_id: int, level: int | None):
         log.warning("level role update failed for %s in %s: %s", user_id, guild_id, ex)
 
 
-async def sync_guild_levels(guild: discord.Guild, levels_cache: dict | None = None):
+async def player_info(player_id: str, cache: dict) -> dict | None:
+    """{'level', 'elo', 'nickname'} for a player, cached for one sync round."""
+    if player_id not in cache:
+        try:
+            player = await faceit.player_by_id(player_id) or {}
+        except FaceitError as ex:
+            log.warning("player lookup failed %s: %s", player_id, ex)
+            return None
+        cs2 = (player.get("games") or {}).get("cs2") or {}
+        cache[player_id] = {"level": cs2.get("skill_level"), "elo": cs2.get("faceit_elo"),
+                            "nickname": player.get("nickname")}
+    return cache[player_id]
+
+
+async def sync_guild_levels(guild: discord.Guild, cache: dict | None = None):
     """Make every linked member's level role match their current FACEIT level."""
-    if levels_cache is None:
-        levels_cache = {}
+    if cache is None:
+        cache = {}
     roles = await ensure_roles(guild)
     for user_id, player_id, _ in db.guild_links(guild.id):
-        if player_id not in levels_cache:
-            try:
-                player = await faceit.player_by_id(player_id)
-            except FaceitError as ex:
-                log.warning("level lookup failed %s: %s", player_id, ex)
-                continue
-            levels_cache[player_id] = ((player or {}).get("games") or {}).get("cs2", {}).get("skill_level")
+        info = await player_info(player_id, cache)
+        if info is None:
+            continue
         try:
             member = guild.get_member(user_id) or await guild.fetch_member(user_id)
         except discord.NotFound:
             continue
-        await apply_level(guild, member, levels_cache[player_id], roles)
+        await apply_level(guild, member, info["level"], roles)
+
+
+async def update_leaderboard(guild: discord.Guild, cache: dict | None = None):
+    """Re-render the pinned leaderboard image and edit the message in place."""
+    entry = db.leaderboard(guild.id)
+    if not entry:
+        return
+    if cache is None:
+        cache = {}
+    channel_id, message_id = entry
+    channel = client.get_channel(channel_id)
+    if channel is None:
+        return
+    rows = []
+    for _, player_id, nick in db.guild_links(guild.id):
+        info = await player_info(player_id, cache)
+        if info:
+            rows.append({"nickname": info["nickname"] or nick, "level": info["level"], "elo": info["elo"] or 0})
+    rows.sort(key=lambda r: r["elo"], reverse=True)
+    png = render_leaderboard(guild.name, rows, time.strftime("%d %b %H:%M"))
+    try:
+        msg = await channel.fetch_message(message_id)
+        await msg.edit(content=None, attachments=[discord.File(png, filename="leaderboard.png")])
+    except discord.NotFound:
+        log.info("leaderboard message gone in %s, disabling", guild.id)
+        db.c.execute("DELETE FROM leaderboards WHERE guild_id=?", (guild.id,))
+        db.c.commit()
 
 
 @tasks.loop(minutes=10)
 async def level_sync():
     cache: dict = {}
+    for guild_id, _, _ in db.leaderboards():
+        guild = client.get_guild(guild_id)
+        if guild:
+            try:
+                await update_leaderboard(guild, cache)
+            except Exception:
+                log.exception("leaderboard update failed in %s", guild_id)
     for guild_id in db.level_roles_guilds():
         guild = client.get_guild(guild_id)
         if guild is None:
@@ -389,6 +435,78 @@ async def levelroles(inter: discord.Interaction, enabled: bool):
         "Level roles on. 🎨 Every linked member now has a **FACEIT Level X** role, updated every 10 minutes.",
         ephemeral=True,
     )
+
+
+async def _safe_leaderboard(guild_id: int):
+    await asyncio.sleep(60)  # give FACEIT a minute to update the elo
+    guild = client.get_guild(guild_id)
+    if guild:
+        try:
+            await update_leaderboard(guild)
+        except Exception:
+            log.exception("leaderboard refresh failed in %s", guild_id)
+
+
+@tree.command(name="leaderboard", description="Post a leaderboard here that updates itself")
+@app_commands.default_permissions(manage_guild=True)
+async def leaderboard(inter: discord.Interaction):
+    await inter.response.defer(ephemeral=True)
+    msg = await inter.channel.send("Building the leaderboard…")
+    db.set_leaderboard(inter.guild_id, inter.channel_id, msg.id)
+    await update_leaderboard(inter.guild)
+    await inter.followup.send(
+        "Leaderboard posted. It updates every 10 minutes and after every match. You can pin it.",
+        ephemeral=True,
+    )
+
+
+@tree.command(name="scout", description="Scout the opponents of a FACEIT match room before the veto")
+@app_commands.describe(room="Link of the FACEIT match room (or the match ID)")
+async def scout_cmd(inter: discord.Interaction, room: str):
+    match_id = scout.match_id_from(room)
+    if not match_id:
+        await inter.response.send_message("That doesn't look like a FACEIT match room link.", ephemeral=True)
+        return
+    await inter.response.defer()
+    try:
+        details = await faceit.match_details(match_id)
+    except FaceitError:
+        details = None
+    if not details:
+        await inter.followup.send("Can't find that match on FACEIT.")
+        return
+    factions = details.get("teams") or {}
+    linked = {pid for _, pid, _ in db.guild_links(inter.guild_id)}
+    mine = next((f for f, t in factions.items()
+                 if any(p.get("player_id") in linked for p in t.get("roster", []))), None)
+    targets = [f for f in factions if f != mine] if mine else list(factions)
+    roster = [(p["player_id"], p.get("nickname", "?")) for f in targets for p in factions[f].get("roster", [])]
+    players = await asyncio.gather(*(scout.scout_player(faceit, pid, nick) for pid, nick in roster),
+                                   return_exceptions=True)
+    players = [p for p in players if isinstance(p, dict)]
+    if not players:
+        await inter.followup.send("Couldn't load the opponents' stats, try again in a moment.")
+        return
+    e = discord.Embed(
+        title="🔎 Scouting the opponents" if mine else "🔎 Scouting both teams",
+        url=f"https://www.faceit.com/en/cs2/room/{match_id}",
+        color=discord.Color.orange(),
+    )
+    players.sort(key=lambda p: p["elo"] or 0, reverse=True)
+    e.description = "\n\n".join(scout.player_line(p) for p in players)[:4000]
+    tm = scout.team_maps(players)
+    if tm:
+        by_wr = sorted(tm, key=lambda x: x[2], reverse=True)
+        k = min(2, len(by_wr) // 2)
+        if k:
+            ban = ", ".join(f"**{n}** {w:.0f}%" for n, _, w in by_wr[:k])
+            pick = ", ".join(f"**{n}** {w:.0f}%" for n, _, w in by_wr[-k:][::-1])
+            e.add_field(name="🚫 Ban (their best)", value=ban, inline=True)
+            e.add_field(name="✅ Pick (their worst)", value=pick, inline=True)
+        e.add_field(name="Most played", value=", ".join(f"{n} ({c})" for n, c, _ in tm[:3]), inline=False)
+    avg_elo = sum(p["elo"] or 0 for p in players) / len(players)
+    e.set_footer(text=f"Avg elo {avg_elo:.0f} · map win rates from career stats")
+    await inter.followup.send(embed=e)
 
 
 async def watch_opponents(guild_id: int, match_id: str, meta: dict):

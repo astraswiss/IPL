@@ -127,3 +127,24 @@ class DB:
             (guild_id, match_id, player_id),
         )
         self.c.commit()
+
+    # --- live leaderboard messages ---
+    def _ensure_lb(self):
+        self.c.execute(
+            "CREATE TABLE IF NOT EXISTS leaderboards (guild_id INTEGER PRIMARY KEY, channel_id INTEGER, message_id INTEGER)"
+        )
+
+    def set_leaderboard(self, guild_id, channel_id, message_id):
+        self._ensure_lb()
+        self.c.execute("INSERT OR REPLACE INTO leaderboards VALUES (?,?,?)", (guild_id, channel_id, message_id))
+        self.c.commit()
+
+    def leaderboards(self) -> list[tuple]:
+        self._ensure_lb()
+        return self.c.execute("SELECT guild_id, channel_id, message_id FROM leaderboards").fetchall()
+
+    def leaderboard(self, guild_id) -> tuple | None:
+        self._ensure_lb()
+        return self.c.execute(
+            "SELECT channel_id, message_id FROM leaderboards WHERE guild_id=?", (guild_id,)
+        ).fetchone()
