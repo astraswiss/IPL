@@ -207,3 +207,29 @@ class DB:
         self._ensure_league_cfg()
         r = self.c.execute("SELECT min_stack FROM league_cfg WHERE guild_id=?", (guild_id,)).fetchone()
         return r[0] if r else default
+
+    # --- self-updating league board messages ---
+    def _ensure_lboard(self):
+        self.c.execute(
+            "CREATE TABLE IF NOT EXISTS league_boards (guild_id INTEGER PRIMARY KEY, channel_id INTEGER, message_id INTEGER)"
+        )
+
+    def set_league_board(self, guild_id, channel_id, message_id):
+        self._ensure_lboard()
+        self.c.execute("INSERT OR REPLACE INTO league_boards VALUES (?,?,?)", (guild_id, channel_id, message_id))
+        self.c.commit()
+
+    def league_boards(self) -> list[tuple]:
+        self._ensure_lboard()
+        return self.c.execute("SELECT guild_id, channel_id, message_id FROM league_boards").fetchall()
+
+    def league_board(self, guild_id) -> tuple | None:
+        self._ensure_lboard()
+        return self.c.execute(
+            "SELECT channel_id, message_id FROM league_boards WHERE guild_id=?", (guild_id,)
+        ).fetchone()
+
+    def drop_league_board(self, guild_id):
+        self._ensure_lboard()
+        self.c.execute("DELETE FROM league_boards WHERE guild_id=?", (guild_id,))
+        self.c.commit()

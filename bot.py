@@ -152,6 +152,12 @@ async def process_pending():
             await channel.send(**report)
             asyncio.create_task(watch_opponents(guild_id, match_id, meta))
             asyncio.create_task(_safe_leaderboard(guild_id))
+            guild_obj = client.get_guild(guild_id)
+            if guild_obj and meta.get("stacks"):
+                try:
+                    await update_league_board(guild_obj)
+                except Exception:
+                    log.exception("league board refresh failed in %s", guild_id)
 
 
 @tasks.loop(seconds=POLL_SECONDS)
@@ -398,6 +404,13 @@ async def level_sync():
                 await update_leaderboard(guild, cache)
             except Exception:
                 log.exception("leaderboard update failed in %s", guild_id)
+    for guild_id, _, _ in db.league_boards():
+        guild = client.get_guild(guild_id)
+        if guild:
+            try:
+                await update_league_board(guild)
+            except Exception:
+                log.exception("league board update failed in %s", guild_id)
     for guild_id in db.level_roles_guilds():
         guild = client.get_guild(guild_id)
         if guild is None:
@@ -549,6 +562,36 @@ async def leaguestack(inter: discord.Interaction, players: app_commands.Range[in
     who = "every match counts, even solo" if players == 1 else (
         "full stack only" if players == 5 else f"at least {players} server members in the same team")
     await inter.response.send_message(f"Stack League: {who}. 👍", ephemeral=True)
+
+
+async def update_league_board(guild: discord.Guild):
+    """Re-render the self-updating league message (always the current month)."""
+    entry = db.league_board(guild.id)
+    if not entry:
+        return
+    channel = client.get_channel(entry[0])
+    if channel is None:
+        return
+    month = time.strftime("%Y-%m")
+    png = render_league(guild.name, month_label(month), league_rows(guild, month), db.min_stack(guild.id))
+    try:
+        msg = await channel.fetch_message(entry[1])
+        await msg.edit(content=None, attachments=[discord.File(png, filename="league.png")])
+    except discord.NotFound:
+        db.drop_league_board(guild.id)
+
+
+@tree.command(name="leagueboard", description="Post the monthly league table here; it updates itself")
+@app_commands.default_permissions(manage_guild=True)
+async def leagueboard(inter: discord.Interaction):
+    await inter.response.defer(ephemeral=True)
+    msg = await inter.channel.send("Building the league table…")
+    db.set_league_board(inter.guild_id, inter.channel_id, msg.id)
+    await update_league_board(inter.guild)
+    await inter.followup.send(
+        "League table posted. It updates after every match and every 10 minutes, "
+        "and starts a new month by itself. You can pin it.", ephemeral=True,
+    )
 
 
 @tree.command(name="league", description="Monthly league: +15 per win, -9 per loss")
