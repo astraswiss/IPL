@@ -203,7 +203,7 @@ class DB:
         self.c.execute("INSERT OR REPLACE INTO league_cfg VALUES (?,?)", (guild_id, n))
         self.c.commit()
 
-    def min_stack(self, guild_id, default: int = 2) -> int:
+    def min_stack(self, guild_id, default: int = 1) -> int:
         self._ensure_league_cfg()
         r = self.c.execute("SELECT min_stack FROM league_cfg WHERE guild_id=?", (guild_id,)).fetchone()
         return r[0] if r else default

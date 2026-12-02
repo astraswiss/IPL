@@ -177,7 +177,7 @@ def render_leaderboard(title: str, rows: list[dict], updated: str) -> io.BytesIO
     return buf
 
 
-def render_league(title: str, month_label: str, rows: list[dict], min_stack: int = 5) -> io.BytesIO:
+def render_league(title: str, month_label: str, rows: list[dict], min_stack: int = 1) -> io.BytesIO:
     """rows: [{nickname, points, wins, losses}] sorted, best first."""
     row_h = 64
     head_h = 170
@@ -185,7 +185,7 @@ def render_league(title: str, month_label: str, rows: list[dict], min_stack: int
     img = Image.new("RGB", (W, h), BG)
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, 10], fill=GOLD)
-    d.text((PAD, 44), "STACK LEAGUE", font=_font("InterDisplay-Black.otf", 64), fill=TEXT)
+    d.text((PAD, 44), "MONTHLY LEAGUE", font=_font("InterDisplay-Black.otf", 64), fill=TEXT)
     d.text((PAD, 120), f"{title} · {month_label}".upper(), font=_font("InterDisplay-Bold.otf", 28), fill=MUTED)
     hf = _font("Inter-SemiBold.otf", 20)
     y = head_h
@@ -200,18 +200,19 @@ def render_league(title: str, month_label: str, rows: list[dict], min_stack: int
     pf = _font("InterDisplay-Black.otf", 32)
     medal = {1: GOLD, 2: (192, 198, 210), 3: (205, 127, 50)}
     if not rows:
-        d.text((W / 2, y + 30), "No stack matches yet this month", font=vf, fill=MUTED, anchor="mm")
+        d.text((W / 2, y + 30), "No matches yet this month", font=vf, fill=MUTED, anchor="mm")
     for i, r in enumerate(rows, start=1):
         d.rounded_rectangle([PAD, y, W - PAD, y + row_h - 8], radius=12, fill=PANEL if i % 2 else PANEL_ALT)
         cy = y + (row_h - 8) / 2
         d.text((PAD + 32, cy), str(i), font=rf, fill=medal.get(i, MUTED), anchor="mm")
         d.text((PAD + 110, cy), r["nickname"], font=nf, fill=TEXT, anchor="lm")
         d.text((850, cy), f"{r['wins']} - {r['losses']}", font=vf, fill=TEXT, anchor="mm")
-        d.text((W - PAD - 24, cy), str(r["points"]), font=pf, fill=medal.get(i, TEXT), anchor="rm")
+        pcol = LOSS if r["points"] < 0 else medal.get(i, TEXT)
+        d.text((W - PAD - 24, cy), str(r["points"]), font=pf, fill=pcol, anchor="rm")
         y += row_h
     ff = _font("Inter-Medium.otf", 20)
     rule = "Full stack only" if min_stack >= 5 else ("Every match" if min_stack <= 1 else f"{min_stack}+ stack")
-    d.text((PAD, h - PAD - 10), f"{rule} · win +15 · loss +9", font=ff, fill=MUTED, anchor="lm")
+    d.text((PAD, h - PAD - 10), f"{rule} · win +15 · loss -9", font=ff, fill=MUTED, anchor="lm")
     d.rectangle([W - PAD - 60, h - PAD - 13, W - PAD, h - PAD - 7], fill=GOLD)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)

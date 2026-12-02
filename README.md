@@ -39,7 +39,7 @@ cd ~/faceit-bot && git pull && sudo systemctl restart faceit-bot
 - `/last`: report of your latest match right away (good for testing)
 - `/leaderboard` (admin): posts an elo leaderboard image that updates itself every 10 minutes and after every match
 - `/scout link-of-match-room`: before the veto, shows every opponent (level, elo, win rate, K/D, form, best/worst map, smurf check) and suggests which maps to ban and pick
-- `/league`: monthly Stack League. When enough linked server members play in the same team (default 2, change it with `/leaguestack`), each gets +15 points for a win and +9 for a loss. On the 1st of the month the bot announces last month's top 3.
+- `/league`: monthly league. Every match of a linked member counts, even solo: +15 for a win, -9 for a loss (admins can require playing together with `/leaguestack`). On the 1st of the month the bot announces last month's top 3.
 - `/levelroles on` (admin): every linked member gets a colored **FACEIT Level X** role, updated every 10 minutes. The bot needs the **Manage Roles** permission and its role must be above the level roles.
 
 The bot checks for new matches every 2 minutes (`POLL_SECONDS`). A FACEIT account can only be linked to one member per server.
