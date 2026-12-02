@@ -237,3 +237,71 @@ class DB:
     def player_of(self, guild_id, user_id) -> str | None:
         r = self.c.execute("SELECT player_id FROM links WHERE guild_id=? AND user_id=?", (guild_id, user_id)).fetchone()
         return r[0] if r else None
+
+    # --- referrals ---
+    def _ensure_ref(self):
+        self.c.executescript(
+            "CREATE TABLE IF NOT EXISTS verified_at (guild_id INTEGER, user_id INTEGER, ts REAL, "
+            "PRIMARY KEY (guild_id, user_id));"
+            "CREATE TABLE IF NOT EXISTS referrals (guild_id INTEGER, referred_player TEXT, referred_user INTEGER, "
+            "referrer_user INTEGER, created_at REAL, matches INTEGER DEFAULT 0, status TEXT DEFAULT 'pending', "
+            "month TEXT, PRIMARY KEY (guild_id, referred_player));"
+        )
+
+    def mark_verified(self, guild_id, user_id, ts):
+        self._ensure_ref()
+        self.c.execute("INSERT OR IGNORE INTO verified_at VALUES (?,?,?)", (guild_id, user_id, ts))
+        self.c.commit()
+
+    def verified_time(self, guild_id, user_id) -> float | None:
+        self._ensure_ref()
+        r = self.c.execute("SELECT ts FROM verified_at WHERE guild_id=? AND user_id=?", (guild_id, user_id)).fetchone()
+        return r[0] if r else None
+
+    def referral_of(self, guild_id, referred_player) -> tuple | None:
+        self._ensure_ref()
+        return self.c.execute(
+            "SELECT referred_user, referrer_user, status FROM referrals WHERE guild_id=? AND referred_player=?",
+            (guild_id, referred_player)).fetchone()
+
+    def referred_by(self, guild_id, referred_user) -> int | None:
+        self._ensure_ref()
+        r = self.c.execute("SELECT referrer_user FROM referrals WHERE guild_id=? AND referred_user=?",
+                           (guild_id, referred_user)).fetchone()
+        return r[0] if r else None
+
+    def add_referral(self, guild_id, referred_player, referred_user, referrer_user, ts):
+        self._ensure_ref()
+        self.c.execute("INSERT INTO referrals (guild_id, referred_player, referred_user, referrer_user, created_at) "
+                       "VALUES (?,?,?,?,?)", (guild_id, referred_player, referred_user, referrer_user, ts))
+        self.c.commit()
+
+    def referral_count_matches(self, guild_id, referred_user) -> tuple | None:
+        """+1 match for a pending referral. Returns (referrer, matches) or None."""
+        self._ensure_ref()
+        r = self.c.execute("SELECT referrer_user, matches FROM referrals WHERE guild_id=? AND referred_user=? "
+                           "AND status='pending'", (guild_id, referred_user)).fetchone()
+        if not r:
+            return None
+        self.c.execute("UPDATE referrals SET matches=matches+1 WHERE guild_id=? AND referred_user=? AND status='pending'",
+                       (guild_id, referred_user))
+        self.c.commit()
+        return r[0], r[1] + 1
+
+    def referral_close(self, guild_id, referred_user, status, month):
+        self._ensure_ref()
+        self.c.execute("UPDATE referrals SET status=?, month=? WHERE guild_id=? AND referred_user=?",
+                       (status, month, guild_id, referred_user))
+        self.c.commit()
+
+    def referrals_awarded(self, guild_id, referrer_user, month) -> int:
+        self._ensure_ref()
+        return self.c.execute("SELECT COUNT(*) FROM referrals WHERE guild_id=? AND referrer_user=? AND month=? "
+                              "AND status='awarded'", (guild_id, referrer_user, month)).fetchone()[0]
+
+    def league_bonus(self, guild_id, month, user_id, points):
+        self._ensure_league()
+        self.c.execute("INSERT OR IGNORE INTO league (guild_id, month, user_id) VALUES (?,?,?)", (guild_id, month, user_id))
+        self.c.execute("UPDATE league SET points=points+? WHERE guild_id=? AND month=? AND user_id=?",
+                       (points, guild_id, month, user_id))
+        self.c.commit()

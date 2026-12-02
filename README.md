@@ -49,6 +49,7 @@ Dopo il login il membro riceve il ruolo ✅ Membro, il suo account FACEIT viene 
 - `/ultima`: referto della tua ultima partita
 - `/scout stanza:link`: analisi degli avversari prima del veto
 - `/league`: classifica del mese
+- `/invitato_da @amico`: entro 7 giorni dalla verifica, dici chi ti ha invitato. Dopo 3 tue partite lui riceve +5 punti league (account con almeno 30 partite FACEIT, una volta per account, massimo 5 referral premiati al mese per persona, niente inviti reciproci)
 
 ## Come funziona
 
