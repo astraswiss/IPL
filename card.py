@@ -159,10 +159,9 @@ def _board(title: str, subtitle: str, cols: list[tuple[str, int, str]], rows: li
     d = ImageDraw.Draw(img)
     for x in range(760, W + 400, 46):                       # banner stripes, top right
         d.line([(x, 260), (x + 170, 0)], fill=B_PANEL, width=14)
-    d.text((PAD, 66), "IPL", font=_bs(44), fill=B_GREEN, anchor="lm")
-    d.text((PAD + 70, 68), "ITALIAN PRO LEAGUE", font=_bs(26), fill=B_MUTED, anchor="lm")
-    d.text((PAD - 4, 170), title, font=_bs(130), fill=B_TEXT, anchor="lm")
-    d.text((PAD, 252), subtitle, font=_font("Inter-SemiBold.otf", 30), fill=B_GREEN, anchor="lm")
+    d.text((PAD, 70), "IPL", font=_bs(48), fill=B_GREEN, anchor="lm")
+    d.text((PAD - 4, 165), title, font=_bs(130), fill=B_TEXT, anchor="lm")
+    d.text((PAD, 250), subtitle, font=_font("Inter-SemiBold.otf", 30), fill=B_GREEN, anchor="lm")
     y = head_h + 10
     hf = _bs(26)
     for label, x, anchor in cols:
@@ -182,7 +181,7 @@ def _board(title: str, subtitle: str, cols: list[tuple[str, int, str]], rows: li
     # call to action, always under the table
     cta_y = h - 128
     d.rounded_rectangle([PAD, cta_y - 34, W - PAD, cta_y + 34], radius=34, fill=B_PANEL2)
-    d.text((W / 2, cta_y), "Scrivi /rank per vedere la tua posizione · la risposta la vedi solo tu",
+    d.text((W / 2, cta_y), "Scrivi /rank per vedere la tua posizione",
            font=_font("Inter-SemiBold.otf", 26), fill=B_GREEN, anchor="mm")
     d.text((PAD, h - 50), footer, font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="lm")
     d.rectangle([0, h - 10, W, h], fill=B_GREEN)

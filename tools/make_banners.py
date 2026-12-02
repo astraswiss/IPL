@@ -38,8 +38,7 @@ def base():
     for x in range(760, W + 400, 46):
         d.line([(x, H), (x + 260, 0)], fill=PANEL, width=14)
     d.rectangle([0, H - 8, W, H], fill=GREEN)
-    d.text((70, 62), "IPL", font=bs(44), fill=GREEN, anchor="lm")
-    d.text((140, 64), "ITALIAN PRO LEAGUE", font=bs(26), fill=MUTED, anchor="lm")
+    d.text((70, 70), "IPL", font=bs(48), fill=GREEN, anchor="lm")
     return img, d
 
 
@@ -91,9 +90,9 @@ def static(name, title, subtitle, icon):
     size = 150
     while d.textlength(title, font=bs(size)) > 800:
         size -= 6
-    d.text((70, 215), title, font=bs(size), fill=TEXT, anchor="lm")
-    d.text((72, 318), subtitle, font=inter(32), fill=GREEN, anchor="lm")
-    icon(d, 930, 120, 180)
+    d.text((66, 200), title, font=bs(size), fill=TEXT, anchor="lm")
+    d.text((70, 300), subtitle, font=inter(32), fill=GREEN, anchor="lm")
+    icon(d, 940, 110, 180)
     img.save(OUT / f"{name}.png", optimize=True)
 
 
@@ -117,14 +116,12 @@ def welcome_gif():
             d.line([(x + (1 - sweep) * 500, H), (x + 260 + (1 - sweep) * 500, 0)], fill=PANEL, width=14)
         bar = ease(t / 0.7)
         d.rectangle([0, H - 8, W * bar, H], fill=GREEN)
-        p = ease((t - 0.15) / 0.6)
-        d.text((72 + (1 - p) * -60, 95), "BENVENUTO IN", font=bs(56), fill=mix(MUTED, p), anchor="lm")
-        q = ease((t - 0.45) / 0.6)
-        d.text((66, 235), "IPL", font=bs(int(230 * (0.85 + 0.15 * q))), fill=mix(GREEN, q), anchor="lm")
-        r = ease((t - 0.9) / 0.6)
-        d.text((380 + (1 - r) * 40, 205), "ITALIAN PRO LEAGUE", font=bs(84), fill=mix(TEXT, r), anchor="lm")
-        s = ease((t - 1.3) / 0.6)
-        d.text((384, 285), "La league italiana di CS2 su FACEIT", font=inter(34), fill=mix(GREEN, s), anchor="lm")
+        q = ease((t - 0.1) / 0.6)
+        d.text((70, 200), "IPL", font=bs(int(250 * (0.85 + 0.15 * q))), fill=mix(GREEN, q), anchor="lm")
+        p = ease((t - 0.5) / 0.6)
+        d.text((390 + (1 - p) * 40, 178), "BENVENUTO", font=bs(112), fill=mix(TEXT, p), anchor="lm")
+        s = ease((t - 0.95) / 0.6)
+        d.text((396, 262), "La league italiana di CS2 su FACEIT", font=inter(34), fill=mix(GREEN, s), anchor="lm")
         frames.append(img.quantize(colors=48, method=Image.Quantize.MEDIANCUT))
     # hold the last frame, then loop
     durations = [int(1000 / fps)] * (len(frames) - 1) + [3500]
