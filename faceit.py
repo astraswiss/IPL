@@ -48,20 +48,29 @@ class Faceit:
 
     async def download(self, url: str) -> bytes | None:
         """Fetch an image (e.g. avatar) from FACEIT's CDN, without the API auth header."""
+        headers = {"User-Agent": "Mozilla/5.0 (X11; Linux aarch64) FaceitDiscordBot/1.0"}
         try:
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as s:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10), headers=headers) as s:
                 async with s.get(url) as r:
-                    return await r.read() if r.status == 200 else None
-        except Exception:
+                    if r.status != 200:
+                        log.warning("avatar download %s -> HTTP %s", url, r.status)
+                        return None
+                    return await r.read()
+        except Exception as ex:
+            log.warning("avatar download %s failed: %r", url, ex)
             return None
 
     async def avatar(self, player_id: str) -> bytes | None:
         try:
             p = await self.player(player_id)
-        except FaceitError:
+        except FaceitError as ex:
+            log.warning("player %s lookup failed: %s", player_id, ex)
             return None
         url = (p or {}).get("avatar")
-        return await self.download(url) if url else None
+        if not url:
+            log.info("player %s has no avatar", player_id)
+            return None
+        return await self.download(url)
 
     async def close(self):
         if self._session and not self._session.closed:

@@ -47,7 +47,9 @@ def _avatar(data: bytes | None, nickname: str) -> Image.Image:
     if data:
         try:
             pic = ImageOps.fit(Image.open(io.BytesIO(data)).convert("RGB"), (size, size))
-        except Exception:
+        except Exception as ex:
+            import logging
+            logging.getLogger("card").warning("cannot decode avatar for %s: %r", nickname, ex)
             pic = None
     if pic is None:
         pic = Image.new("RGB", (size, size), (70, 76, 92))
