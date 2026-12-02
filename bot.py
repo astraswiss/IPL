@@ -21,6 +21,7 @@ from badges import badges_for
 from card import render_card, render_leaderboard, render_league
 from db import DB
 import scout
+import server_layout
 import smurf
 from roles import apply_level, ensure_roles, role_name
 from faceit import Faceit, FaceitError, parse_stats
@@ -629,6 +630,86 @@ async def league_month_end():
 @league_month_end.before_loop
 async def before_league_month_end():
     await client.wait_until_ready()
+
+
+@tree.command(name="setupserver", description="Create the full Italian CS2 community layout and set up every feature")
+@app_commands.default_permissions(administrator=True)
+async def setupserver(inter: discord.Interaction):
+    guild = inter.guild
+    perms = guild.me.guild_permissions
+    if not (perms.manage_channels and perms.manage_roles):
+        await inter.response.send_message(
+            "I need **Manage Channels** and **Manage Roles** (or Administrator) to build the server.",
+            ephemeral=True,
+        )
+        return
+    await inter.response.defer(ephemeral=True)
+    created, ch = [], {}
+    everyone = guild.default_role
+    for cat_name, channels in server_layout.LAYOUT:
+        category = discord.utils.get(guild.categories, name=cat_name)
+        if category is None:
+            category = await guild.create_category(cat_name, reason="setupserver")
+            created.append(cat_name)
+        for name, kind, read_only, extra in channels:
+            existing = discord.utils.get(category.channels, name=name.lower().replace(" ", "-")
+                                         if kind == "text" else name)
+            if existing:
+                ch[name] = existing
+                continue
+            if kind == "voice":
+                new = await guild.create_voice_channel(name, category=category, user_limit=extra or 0,
+                                                       reason="setupserver")
+            else:
+                overwrites = {}
+                if read_only:
+                    overwrites = {
+                        everyone: discord.PermissionOverwrite(send_messages=False, add_reactions=True),
+                        guild.me: discord.PermissionOverwrite(send_messages=True, attach_files=True,
+                                                              embed_links=True),
+                    }
+                new = await guild.create_text_channel(name, category=category, topic=extra,
+                                                      overwrites=overwrites, reason="setupserver")
+            ch[name] = new
+            created.append(f"#{name}" if kind == "text" else f"🔊 {name}")
+
+    # Wire up the features
+    db.set_channel(guild.id, ch["partite"].id)
+    if not db.leaderboard(guild.id):
+        msg = await ch["classifiche"].send("Building the leaderboard…")
+        db.set_leaderboard(guild.id, ch["classifiche"].id, msg.id)
+        await update_leaderboard(guild)
+    if not db.league_board(guild.id):
+        msg = await ch["classifiche"].send("Building the league table…")
+        db.set_league_board(guild.id, ch["classifiche"].id, msg.id)
+        await update_league_board(guild)
+    if "#collega-faceit" in created:
+        e = discord.Embed(
+            title="🎮 Collega il tuo FACEIT",
+            description="Clicca il pulsante e scrivi il tuo nickname FACEIT.\n"
+                        "Da quel momento ogni tua partita compare in <#%d> e conta per la league." % ch["partite"].id,
+            color=discord.Color.orange(),
+        )
+        await ch["collega-faceit"].send(embed=e, view=LinkView())
+    if "#benvenuto" in created:
+        await ch["benvenuto"].send(server_layout.WELCOME.format(
+            link=ch["collega-faceit"].id, matches=ch["partite"].id, boards=ch["classifiche"].id,
+            lfg=ch["cerco-team"].id, rules=ch["regole"].id))
+    if "#regole" in created:
+        await ch["regole"].send(server_layout.RULES)
+    db.set_level_roles(guild.id, True)
+    try:
+        await sync_guild_levels(guild)
+        roles_note = "FACEIT level roles on."
+    except discord.Forbidden:
+        roles_note = "⚠️ Move my role **above** the 'FACEIT Level' roles so I can assign them."
+
+    summary = ", ".join(created) if created else "nothing new (everything already existed)"
+    await inter.followup.send(
+        f"✅ Server ready!\n**Created:** {summary}\n"
+        f"Match reports → <#{ch['partite'].id}> · boards → <#{ch['classifiche'].id}>\n{roles_note}",
+        ephemeral=True,
+    )
 
 
 async def watch_opponents(guild_id: int, match_id: str, meta: dict):
