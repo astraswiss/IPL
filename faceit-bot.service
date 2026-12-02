@@ -1,0 +1,14 @@
+[Unit]
+Description=FACEIT Discord bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/faceit-bot
+ExecStart=/home/pi/faceit-bot/.venv/bin/python bot.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

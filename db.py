@@ -1,0 +1,64 @@
+"""SQLite storage: linked players, report channels, processed matches."""
+import sqlite3
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS links (
+    guild_id INTEGER, user_id INTEGER, player_id TEXT, nickname TEXT,
+    PRIMARY KEY (guild_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS channels (guild_id INTEGER PRIMARY KEY, channel_id INTEGER);
+CREATE TABLE IF NOT EXISTS last_seen (player_id TEXT PRIMARY KEY, match_id TEXT);
+CREATE TABLE IF NOT EXISTS posted (guild_id INTEGER, match_id TEXT, PRIMARY KEY (guild_id, match_id));
+"""
+
+
+class DB:
+    def __init__(self, path: str = "bot.db"):
+        self.c = sqlite3.connect(path)
+        self.c.executescript(SCHEMA)
+
+    def link(self, guild_id, user_id, player_id, nickname):
+        self.c.execute(
+            "INSERT OR REPLACE INTO links VALUES (?,?,?,?)", (guild_id, user_id, player_id, nickname)
+        )
+        self.c.commit()
+
+    def unlink(self, guild_id, user_id) -> bool:
+        cur = self.c.execute("DELETE FROM links WHERE guild_id=? AND user_id=?", (guild_id, user_id))
+        self.c.commit()
+        return cur.rowcount > 0
+
+    def guild_links(self, guild_id) -> list[tuple]:
+        return self.c.execute(
+            "SELECT user_id, player_id, nickname FROM links WHERE guild_id=?", (guild_id,)
+        ).fetchall()
+
+    def all_player_ids(self) -> list[str]:
+        return [r[0] for r in self.c.execute("SELECT DISTINCT player_id FROM links")]
+
+    def guilds_for_player(self, player_id) -> list[int]:
+        return [r[0] for r in self.c.execute(
+            "SELECT DISTINCT guild_id FROM links WHERE player_id=?", (player_id,)
+        )]
+
+    def set_channel(self, guild_id, channel_id):
+        self.c.execute("INSERT OR REPLACE INTO channels VALUES (?,?)", (guild_id, channel_id))
+        self.c.commit()
+
+    def channel(self, guild_id) -> int | None:
+        r = self.c.execute("SELECT channel_id FROM channels WHERE guild_id=?", (guild_id,)).fetchone()
+        return r[0] if r else None
+
+    def last_seen(self, player_id) -> str | None:
+        r = self.c.execute("SELECT match_id FROM last_seen WHERE player_id=?", (player_id,)).fetchone()
+        return r[0] if r else None
+
+    def set_last_seen(self, player_id, match_id):
+        self.c.execute("INSERT OR REPLACE INTO last_seen VALUES (?,?)", (player_id, match_id))
+        self.c.commit()
+
+    def mark_posted(self, guild_id, match_id) -> bool:
+        """Returns True if this is the first time (should post)."""
+        cur = self.c.execute("INSERT OR IGNORE INTO posted VALUES (?,?)", (guild_id, match_id))
+        self.c.commit()
+        return cur.rowcount > 0
