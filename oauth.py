@@ -66,7 +66,6 @@ async def login_url(guild_id: int, user_id: int) -> str:
     params = {
         "response_type": "code", "client_id": _env("FACEIT_CLIENT_ID"), "redirect_uri": redirect_uri(),
         "scope": scope, "state": state, "code_challenge": challenge, "code_challenge_method": "S256",
-        "redirect_popup": "true",
     }
     return f"{cfg['authorization_endpoint']}?{urlencode(params)}"
 
