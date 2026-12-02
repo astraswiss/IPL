@@ -62,8 +62,8 @@ async def login_url(guild_id: int, user_id: int) -> str:
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     _pending[state] = {"guild_id": guild_id, "user_id": user_id, "verifier": verifier, "expires": now + STATE_TTL}
-    scopes = cfg.get("scopes_supported") or []
-    scope = " ".join(s for s in ("openid", "profile") if not scopes or s in scopes) or "openid"
+    # Only "openid" (Nickname): the scope enabled on the App Studio client
+    scope = os.environ.get("FACEIT_SCOPE", "openid").strip() or "openid"
     params = {
         "redirect_popup": "true",
         "response_type": "code", "client_id": _env("FACEIT_CLIENT_ID"), "redirect_uri": redirect_uri(),
