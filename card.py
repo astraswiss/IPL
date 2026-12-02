@@ -2,7 +2,7 @@
 import io
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 FONTS = Path(__file__).parent / "fonts"
 W = 1200
@@ -35,6 +35,31 @@ def _kd_color(kd: float):
     return TEXT
 
 
+AV = 48  # avatar size
+
+
+def _avatar(data: bytes | None, nickname: str) -> Image.Image:
+    """Circular avatar; falls back to the first letter on a colored circle."""
+    size = AV * 2  # draw at 2x, downscale for smooth edges
+    mask = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, size - 1, size - 1], fill=255)
+    pic = None
+    if data:
+        try:
+            pic = ImageOps.fit(Image.open(io.BytesIO(data)).convert("RGB"), (size, size))
+        except Exception:
+            pic = None
+    if pic is None:
+        pic = Image.new("RGB", (size, size), (70, 76, 92))
+        ImageDraw.Draw(pic).text(
+            (size / 2, size / 2), (nickname[:1] or "?").upper(),
+            font=_font("InterDisplay-Bold.otf", 44), fill=TEXT, anchor="mm",
+        )
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    out.paste(pic, (0, 0), mask)
+    return out.resize((AV, AV), Image.LANCZOS)
+
+
 def render_card(match: dict, players: list[dict], mvp_nick: str | None) -> io.BytesIO:
     """match: {map, score, won}; players: dicts with nickname/kills/deaths/assists/kd/adr/hs."""
     h = HEADER_H + COLS_H + ROW_H * len(players) + FOOT_H + PAD
@@ -52,7 +77,7 @@ def render_card(match: dict, players: list[dict], mvp_nick: str | None) -> io.By
     d.text((W - PAD - sw, 40), score, font=sf, fill=TEXT)
 
     # Column headers
-    cols = [("PLAYER", PAD + 24, "l"), ("K / D / A", 640, "c"), ("K/D", 810, "c"),
+    cols = [("PLAYER", PAD + 18 + AV + 16, "l"), ("K / D / A", 640, "c"), ("K/D", 810, "c"),
             ("ADR", 950, "c"), ("HS%", 1090, "c")]
     y = HEADER_H
     hf = _font("Inter-SemiBold.otf", 20)
@@ -69,9 +94,12 @@ def render_card(match: dict, players: list[dict], mvp_nick: str | None) -> io.By
                             fill=PANEL if i % 2 == 0 else PANEL_ALT)
         cy = y + (ROW_H - 8) / 2
         name = p["nickname"]
-        d.text((PAD + 24, cy), name, font=nf, fill=TEXT, anchor="lm")
+        av = _avatar(p.get("avatar"), name)
+        img.paste(av, (PAD + 18, int(cy - AV / 2)), av)
+        name_x = PAD + 18 + AV + 16
+        d.text((name_x, cy), name, font=nf, fill=TEXT, anchor="lm")
         if mvp_nick and name == mvp_nick:
-            nx = PAD + 24 + d.textlength(name, font=nf) + 16
+            nx = name_x + d.textlength(name, font=nf) + 16
             bf = _font("InterDisplay-Black.otf", 18)
             bw = d.textlength("MVP", font=bf) + 20
             d.rounded_rectangle([nx, cy - 15, nx + bw, cy + 15], radius=8, fill=GOLD)

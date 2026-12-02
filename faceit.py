@@ -37,6 +37,26 @@ class Faceit:
     async def match_stats(self, match_id: str) -> dict | None:
         return await self._get(f"/matches/{match_id}/stats")
 
+    async def player(self, player_id: str) -> dict | None:
+        return await self._get(f"/players/{player_id}")
+
+    async def download(self, url: str) -> bytes | None:
+        """Fetch an image (e.g. avatar) from FACEIT's CDN, without the API auth header."""
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as s:
+                async with s.get(url) as r:
+                    return await r.read() if r.status == 200 else None
+        except Exception:
+            return None
+
+    async def avatar(self, player_id: str) -> bytes | None:
+        try:
+            p = await self.player(player_id)
+        except FaceitError:
+            return None
+        url = (p or {}).get("avatar")
+        return await self.download(url) if url else None
+
     async def close(self):
         if self._session and not self._session.closed:
             await self._session.close()

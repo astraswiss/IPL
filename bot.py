@@ -42,7 +42,7 @@ async def build_report(guild_id: int, match_id: str) -> dict | None:
     if not m:
         return None
     linked = {pid: uid for uid, pid, _ in db.guild_links(guild_id)}
-    ours = [dict(p, user_id=linked[pid]) for pid, p in m["players"].items() if pid in linked]
+    ours = [dict(p, user_id=linked[pid], player_id=pid) for pid, p in m["players"].items() if pid in linked]
     if not ours:
         return None
 
@@ -52,6 +52,9 @@ async def build_report(guild_id: int, match_id: str) -> dict | None:
     mvp = None
     if len(ours) > 1:
         mvp = max(ours, key=lambda p: p["adr"] + p["kd"] * 30 + p["mvps"] * 3)["nickname"]
+    avatars = await asyncio.gather(*(faceit.avatar(p["player_id"]) for p in ours))
+    for p, a in zip(ours, avatars):
+        p["avatar"] = a
     png = render_card({"map": m["map"], "score": m["score"], "won": won}, ours, mvp)
 
     view = discord.ui.View()
