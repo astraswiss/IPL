@@ -41,7 +41,8 @@ db = DB(os.environ.get("DB_PATH", "bot.db"))
 faceit = Faceit(FACEIT_API_KEY)
 
 intents = discord.Intents.default()
-intents.members = True  # needs "Server Members Intent" on in the Developer Portal
+# Turn on only after enabling "Server Members Intent" in the Developer Portal, else the bot can't log in
+intents.members = os.environ.get("MEMBERS_INTENT", "0") == "1"
 client = discord.Client(intents=intents)
 tree = app_commands.CommandTree(client)
 

@@ -68,4 +68,4 @@ Dopo il login il membro riceve il ruolo ✅ Membro, il suo account FACEIT viene 
 
 - Richieste a FACEIT limitate a 8 al secondo, con nuovi tentativi automatici se FACEIT risponde "troppe richieste" o ha problemi.
 - Backup del database ogni giorno in `backups/`, tenuti 14 giorni.
-- Chi esce dal server sparisce dalle classifiche (i dati restano se rientra). Serve **Server Members Intent** attivo nel Developer Portal → Bot.
+- Chi esce dal server sparisce dalle classifiche (i dati restano se rientra). Serve **Server Members Intent** attivo nel Developer Portal → Bot, poi `MEMBERS_INTENT=1` nel `.env` (senza, il bot funziona ma non sa chi è uscito).
