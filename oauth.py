@@ -30,7 +30,8 @@ _config: dict | None = None
 
 
 def enabled() -> bool:
-    return bool(_env("FACEIT_CLIENT_ID") and _env("FACEIT_CLIENT_SECRET") and _env("PUBLIC_URL"))
+    # The secret is optional: FACEIT "Authorization Code with PKCE" clients may have none.
+    return bool(_env("FACEIT_CLIENT_ID") and _env("PUBLIC_URL"))
 
 
 def redirect_uri() -> str:
@@ -73,7 +74,8 @@ async def login_url(guild_id: int, user_id: int) -> str:
 async def _exchange(code: str, verifier: str) -> dict:
     """Code -> tokens -> userinfo. Returns {'player_id', 'nickname'}."""
     cfg = await _discovery()
-    auth = aiohttp.BasicAuth(_env("FACEIT_CLIENT_ID"), _env("FACEIT_CLIENT_SECRET"))
+    secret = _env("FACEIT_CLIENT_SECRET")
+    auth = aiohttp.BasicAuth(_env("FACEIT_CLIENT_ID"), secret) if secret else None
     data = {"grant_type": "authorization_code", "code": code, "redirect_uri": redirect_uri(),
             "code_verifier": verifier, "client_id": _env("FACEIT_CLIENT_ID")}
     async with aiohttp.ClientSession() as s:

@@ -30,7 +30,7 @@ L'unico modo per collegare un account è il login ufficiale FACEIT. Nel file `.e
 
 ```
 FACEIT_CLIENT_ID=...
-FACEIT_CLIENT_SECRET=...
+FACEIT_CLIENT_SECRET=...   # solo se FACEIT ne mostra uno: i client PKCE possono non averlo
 PUBLIC_URL=https://indirizzo-pubblico
 WEB_PORT=8080
 ```

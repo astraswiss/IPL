@@ -739,7 +739,7 @@ async def rebuild_server(guild: discord.Guild, founder: discord.Member, name: st
 
     login_note = ("🔐 Verifica con FACEIT attiva." if oauth.enabled() else
                   "⚠️ La verifica con FACEIT **non è ancora configurata**: finché non lo è, nessuno può entrare. "
-                  "Servono FACEIT_CLIENT_ID, FACEIT_CLIENT_SECRET e PUBLIC_URL nel file .env.")
+                  "Servono FACEIT_CLIENT_ID e PUBLIC_URL nel file .env (FACEIT_CLIENT_SECRET solo se FACEIT te lo dà).")
     summary = (f"✅ **{guild.name} è pronto!**\n"
                f"Canali: {', '.join('#' + c for c in ch)}\n{roles_note}\n{login_note}\n"
                f"Chi entra vede solo benvenuto, regole e verifica finché non si verifica con FACEIT.")
