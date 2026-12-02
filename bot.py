@@ -632,48 +632,163 @@ async def before_league_month_end():
     await client.wait_until_ready()
 
 
-@tree.command(name="setupserver", description="Create the full Italian CS2 community layout and set up every feature")
+def _role(guild: discord.Guild, key: str) -> discord.Role | None:
+    spec = next(r for r in server_layout.ROLES if r["key"] == key)
+    return discord.utils.get(guild.roles, name=spec["name"])
+
+
+class VerifyView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Entra nella community", emoji="✅", style=discord.ButtonStyle.success,
+                       custom_id="setup:verify")
+    async def verify(self, inter: discord.Interaction, _b: discord.ui.Button):
+        role = _role(inter.guild, "member")
+        if role is None:
+            await inter.response.send_message("Member role missing: ask an admin to run /setupserver.", ephemeral=True)
+            return
+        if role in inter.user.roles:
+            await inter.response.send_message("Sei già dentro! 👍", ephemeral=True)
+            return
+        await inter.user.add_roles(role, reason="Accepted the rules")
+        link = discord.utils.get(inter.guild.text_channels, name="collega-faceit")
+        hint = f" Ora collega il tuo FACEIT in {link.mention}." if link else ""
+        await inter.response.send_message(f"Benvenuto! 🎉{hint}", ephemeral=True)
+
+
+class PingRolesView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    async def _toggle(self, inter: discord.Interaction, key: str):
+        role = _role(inter.guild, key)
+        if role is None:
+            await inter.response.send_message("Role missing: ask an admin to run /setupserver.", ephemeral=True)
+            return
+        if role in inter.user.roles:
+            await inter.user.remove_roles(role, reason="Notification role off")
+            await inter.response.send_message(f"Notifiche {role.name} disattivate.", ephemeral=True)
+        else:
+            await inter.user.add_roles(role, reason="Notification role on")
+            await inter.response.send_message(f"Notifiche {role.name} attivate. ✅", ephemeral=True)
+
+    @discord.ui.button(label="Eventi", emoji="🔔", style=discord.ButtonStyle.secondary, custom_id="setup:ping_events")
+    async def events(self, inter: discord.Interaction, _b: discord.ui.Button):
+        await self._toggle(inter, "ping_events")
+
+    @discord.ui.button(label="10man", emoji="🔔", style=discord.ButtonStyle.secondary, custom_id="setup:ping_10man")
+    async def tenman(self, inter: discord.Interaction, _b: discord.ui.Button):
+        await self._toggle(inter, "ping_10man")
+
+    @discord.ui.button(label="Cerco team", emoji="🔔", style=discord.ButtonStyle.secondary, custom_id="setup:ping_lfg")
+    async def lfg(self, inter: discord.Interaction, _b: discord.ui.Button):
+        await self._toggle(inter, "ping_lfg")
+
+
+def _overwrites(guild: discord.Guild, profile: str, roles: dict) -> dict:
+    """Channel permission overwrites for each access profile."""
+    everyone, me = guild.default_role, guild.me
+    member, staff, founder = roles["member"], roles["staff"], roles["founder"]
+    O = discord.PermissionOverwrite
+    write = O(view_channel=True, send_messages=True, attach_files=True, embed_links=True, connect=True, speak=True)
+    bot = O(view_channel=True, send_messages=True, attach_files=True, embed_links=True, manage_messages=True)
+    if profile == "public_ro":
+        return {everyone: O(view_channel=True, send_messages=False, add_reactions=False),
+                staff: write, founder: write, me: bot}
+    if profile == "verify":
+        return {everyone: O(view_channel=True, send_messages=False, add_reactions=False),
+                member: O(view_channel=False), me: bot}
+    if profile == "members_ro":
+        return {everyone: O(view_channel=False), member: O(view_channel=True, send_messages=False),
+                staff: write, founder: write, me: bot}
+    if profile == "bot_ro":
+        return {everyone: O(view_channel=False), member: O(view_channel=True, send_messages=False),
+                staff: O(view_channel=True, send_messages=False), me: bot}
+    if profile == "members":
+        return {everyone: O(view_channel=False), member: write, staff: write, me: bot}
+    if profile == "staff":
+        return {everyone: O(view_channel=False), staff: write, founder: write, me: bot}
+    raise ValueError(profile)
+
+
+@tree.command(name="setupserver", description="Build the full community server: roles, permissions, onboarding, features")
+@app_commands.describe(name="Community name used in the welcome and rules (you can change it later)")
 @app_commands.default_permissions(administrator=True)
-async def setupserver(inter: discord.Interaction):
+async def setupserver(inter: discord.Interaction, name: str = "la community"):
     guild = inter.guild
-    perms = guild.me.guild_permissions
-    if not (perms.manage_channels and perms.manage_roles):
+    if not guild.me.guild_permissions.administrator:
         await inter.response.send_message(
-            "I need **Manage Channels** and **Manage Roles** (or Administrator) to build the server.",
-            ephemeral=True,
-        )
+            "Give me the **Administrator** permission for the setup (you can remove it afterwards, "
+            "but then I still need Manage Roles and Manage Channels).", ephemeral=True)
         return
     await inter.response.defer(ephemeral=True)
-    created, ch = [], {}
-    everyone = guild.default_role
+    created = []
+
+    # 1. Roles (top to bottom, just below the bot's own role)
+    roles = {}
+    for spec in server_layout.ROLES:
+        role = discord.utils.get(guild.roles, name=spec["name"])
+        perms = discord.Permissions(**{p: True for p in spec["perms"]})
+        if role is None:
+            role = await guild.create_role(
+                name=spec["name"], colour=discord.Colour(spec["color"]), hoist=spec["hoist"],
+                permissions=perms, mentionable=spec.get("mentionable", False), reason="setupserver")
+            created.append(f"@{spec['name']}")
+        roles[spec["key"]] = role
+    try:
+        top = guild.me.top_role.position
+        order = {roles[s["key"]]: max(top - 1 - i, 1) for i, s in enumerate(server_layout.ROLES)}
+        await guild.edit_role_positions(positions=order, reason="setupserver")
+    except discord.HTTPException as ex:
+        log.warning("role reorder failed: %s", ex)
+    # The person running the setup becomes Founder (and Member)
+    try:
+        await inter.user.add_roles(roles["founder"], roles["member"], reason="setupserver")
+    except discord.HTTPException:
+        pass
+
+    # 2. Categories and channels with permissions (existing ones get their permissions fixed)
+    ch, new_channels = {}, set()
     for cat_name, channels in server_layout.LAYOUT:
         category = discord.utils.get(guild.categories, name=cat_name)
         if category is None:
             category = await guild.create_category(cat_name, reason="setupserver")
             created.append(cat_name)
-        for name, kind, read_only, extra in channels:
-            existing = discord.utils.get(category.channels, name=name.lower().replace(" ", "-")
-                                         if kind == "text" else name)
-            if existing:
-                ch[name] = existing
-                continue
-            if kind == "voice":
-                new = await guild.create_voice_channel(name, category=category, user_limit=extra or 0,
-                                                       reason="setupserver")
+        for cname, kind, profile, extra in channels:
+            ow = _overwrites(guild, profile, roles)
+            lookup = cname.lower().replace(" ", "-") if kind == "text" else cname
+            chan = discord.utils.get(category.channels, name=lookup)
+            if chan is None:
+                if kind == "voice":
+                    chan = await guild.create_voice_channel(cname, category=category, user_limit=extra or 0,
+                                                            overwrites=ow, reason="setupserver")
+                else:
+                    chan = await guild.create_text_channel(cname, category=category, topic=extra,
+                                                           overwrites=ow, reason="setupserver")
+                created.append(f"#{cname}" if kind == "text" else f"🔊 {cname}")
+                new_channels.add(cname)
             else:
-                overwrites = {}
-                if read_only:
-                    overwrites = {
-                        everyone: discord.PermissionOverwrite(send_messages=False, add_reactions=True),
-                        guild.me: discord.PermissionOverwrite(send_messages=True, attach_files=True,
-                                                              embed_links=True),
-                    }
-                new = await guild.create_text_channel(name, category=category, topic=extra,
-                                                      overwrites=overwrites, reason="setupserver")
-            ch[name] = new
-            created.append(f"#{name}" if kind == "text" else f"🔊 {name}")
+                await chan.edit(overwrites=ow, reason="setupserver: fix permissions")
+            ch[cname] = chan
 
-    # Wire up the features
+    def fresh(cname):
+        return cname in new_channels
+
+    # 3. Content and buttons in the new channels
+    fmt = dict(name=name, rules=ch["regole"].id, verify=ch["verifica"].id, matches=ch["partite"].id)
+    if fresh("benvenuto"):
+        await ch["benvenuto"].send(server_layout.WELCOME.format(**fmt))
+    if fresh("regole"):
+        await ch["regole"].send(server_layout.RULES.format(**fmt))
+    if fresh("verifica"):
+        await ch["verifica"].send(server_layout.VERIFY.format(**fmt), view=VerifyView())
+    if fresh("ruoli"):
+        await ch["ruoli"].send(server_layout.ROLES_TEXT, view=PingRolesView())
+    if fresh("collega-faceit"):
+        await ch["collega-faceit"].send(server_layout.LINK_TEXT.format(**fmt), view=LinkView())
+
+    # 4. Features
     db.set_channel(guild.id, ch["partite"].id)
     if not db.leaderboard(guild.id):
         msg = await ch["classifiche"].send("Building the leaderboard…")
@@ -683,31 +798,17 @@ async def setupserver(inter: discord.Interaction):
         msg = await ch["classifiche"].send("Building the league table…")
         db.set_league_board(guild.id, ch["classifiche"].id, msg.id)
         await update_league_board(guild)
-    if "#collega-faceit" in created:
-        e = discord.Embed(
-            title="🎮 Collega il tuo FACEIT",
-            description="Clicca il pulsante e scrivi il tuo nickname FACEIT.\n"
-                        "Da quel momento ogni tua partita compare in <#%d> e conta per la league." % ch["partite"].id,
-            color=discord.Color.orange(),
-        )
-        await ch["collega-faceit"].send(embed=e, view=LinkView())
-    if "#benvenuto" in created:
-        await ch["benvenuto"].send(server_layout.WELCOME.format(
-            link=ch["collega-faceit"].id, matches=ch["partite"].id, boards=ch["classifiche"].id,
-            lfg=ch["cerco-team"].id, rules=ch["regole"].id))
-    if "#regole" in created:
-        await ch["regole"].send(server_layout.RULES)
     db.set_level_roles(guild.id, True)
     try:
         await sync_guild_levels(guild)
         roles_note = "FACEIT level roles on."
     except discord.Forbidden:
-        roles_note = "⚠️ Move my role **above** the 'FACEIT Level' roles so I can assign them."
+        roles_note = "⚠️ Move my role to the **top** of the role list so I can manage every role."
 
-    summary = ", ".join(created) if created else "nothing new (everything already existed)"
+    summary = ", ".join(created) if created else "nothing new: permissions re-applied"
     await inter.followup.send(
-        f"✅ Server ready!\n**Created:** {summary}\n"
-        f"Match reports → <#{ch['partite'].id}> · boards → <#{ch['classifiche'].id}>\n{roles_note}",
+        f"✅ **Server ready!**\n**Created:** {summary[:1500]}\n{roles_note}\n"
+        f"New people only see the welcome, rules and verify channels until they click the button.",
         ephemeral=True,
     )
 
@@ -767,6 +868,8 @@ async def before_ban_check():
 
 async def setup_hook():
     client.add_view(LinkView())
+    client.add_view(VerifyView())
+    client.add_view(PingRolesView())
 
 
 client.setup_hook = setup_hook
