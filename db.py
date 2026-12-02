@@ -233,3 +233,7 @@ class DB:
         self._ensure_lboard()
         self.c.execute("DELETE FROM league_boards WHERE guild_id=?", (guild_id,))
         self.c.commit()
+
+    def player_of(self, guild_id, user_id) -> str | None:
+        r = self.c.execute("SELECT player_id FROM links WHERE guild_id=? AND user_id=?", (guild_id, user_id)).fetchone()
+        return r[0] if r else None

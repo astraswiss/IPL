@@ -47,7 +47,7 @@ async def scout_player(faceit, pid: str, nickname: str) -> dict:
         "matches": int(_f(life.get("Matches"))),
         "winrate": _f(life.get("Win Rate %")),
         "kd": _f(life.get("Average K/D Ratio")),
-        "form": "".join("W" if str(r) == "1" else "L" for r in recent[-5:]),
+        "form": "".join("V" if str(r) == "1" else "S" for r in recent[-5:]),
         "maps": maps,
         "smurf": evidence,
     }
@@ -69,10 +69,10 @@ def player_line(p: dict) -> str:
     good = [(n, m) for n, m in p["maps"].items() if m["matches"] >= MIN_MAP_MATCHES]
     best = max(good, key=lambda x: x[1]["winrate"], default=None)
     worst = min(good, key=lambda x: x[1]["winrate"], default=None)
-    parts = [f"Lvl {p['level'] or '?'} · {p['elo'] or '?'} elo",
-             f"{p['matches']} matches · {p['winrate']:.0f}% W · K/D {p['kd']:.2f}"]
+    parts = [f"Livello {p['level'] or '?'} · {p['elo'] or '?'} elo",
+             f"{p['matches']} partite · {p['winrate']:.0f}% vittorie · K/D {p['kd']:.2f}"]
     if p["form"]:
-        parts.append(f"form `{p['form']}`")
+        parts.append(f"forma `{p['form']}`")
     line = f"**{p['nickname']}**" + (" 🕵️ **SMURF?**" if p["smurf"] else "") + "\n" + " · ".join(parts)
     if best and worst and best[0] != worst[0]:
         line += (f"\n↑ {best[0]} {best[1]['winrate']:.0f}% ({best[1]['matches']})"

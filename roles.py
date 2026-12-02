@@ -16,11 +16,23 @@ LEVEL_COLORS = {
 
 
 def role_name(level: int) -> str:
+    return f"FACEIT Livello {level}"
+
+
+def old_role_name(level: int) -> str:
     return f"FACEIT Level {level}"
 
 
 async def ensure_roles(guild: discord.Guild) -> dict[int, discord.Role]:
     """Create the 10 level roles if missing (highest level on top). Returns {level: role}."""
+    # Remove roles from the old English naming
+    for level in range(1, 11):
+        old = discord.utils.get(guild.roles, name=old_role_name(level))
+        if old:
+            try:
+                await old.delete(reason="FACEIT level roles renamed")
+            except discord.HTTPException:
+                pass
     roles = {}
     created = False
     for level in range(1, 11):

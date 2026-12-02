@@ -1,57 +1,44 @@
-"""Layout, roles, permissions and texts for /setupserver (Italian CS2 community MVP)."""
+"""Layout, roles, permissions and texts for /setupserver (all in Italian)."""
 
 # Roles, top to bottom. perms: names of discord.Permissions flags.
 ROLES = [
     {"key": "founder", "name": "👑 Fondatore", "color": 0xF1C40F, "hoist": True, "perms": ["administrator"]},
     {"key": "staff", "name": "🛡️ Staff", "color": 0x3498DB, "hoist": True,
-     "perms": ["manage_messages", "kick_members", "moderate_members", "mute_members",
-               "move_members", "manage_nicknames", "view_audit_log"]},
+     "perms": ["manage_messages", "kick_members", "moderate_members", "manage_nicknames", "view_audit_log"]},
     {"key": "member", "name": "✅ Membro", "color": 0x95A5A6, "hoist": False, "perms": []},
-    {"key": "ping_events", "name": "🔔 Eventi", "color": 0, "hoist": False, "perms": [], "mentionable": True},
-    {"key": "ping_lfg", "name": "🔔 Cerco team", "color": 0, "hoist": False, "perms": [], "mentionable": True},
 ]
 
+# Roles made by older versions of the setup: removed when the server is rebuilt
+OLD_ROLES = ["🔔 Eventi", "🔔 10man", "🔔 Cerco team"]
+
 # Who can see / write in each channel:
-#   public_ro    everyone (also not verified) can read, only staff writes   -> welcome, rules
-#   verify       everyone reads, nobody writes (button only)                 -> verification
-#   members_ro   members read, only founder + staff write                    -> announcements
-#   bot_ro       members read, only the bot (and founder) writes             -> reports, boards, buttons
-#   members      members read and write                                      -> chat
-#   staff        only staff + founder                                        -> staff room, logs
+#   public_ro    everyone (also not verified) reads, only founder + staff write
+#   verify       everyone reads, nobody writes (button only), hidden once verified
+#   members_ro   verified members read, only founder + staff write
+#   bot_ro       verified members read, only the bot (and the founder, as admin) writes
+#   members      verified members read and write
+#   staff        only founder + staff
 LAYOUT = [
     ("📌 INIZIA QUI", [
-        ("benvenuto", "text", "public_ro", "Benvenuto nella community"),
-        ("regole", "text", "public_ro", "Le regole del server"),
-        ("verifica", "text", "verify", "Accetta le regole per entrare"),
+        ("benvenuto", "public_ro", "Benvenuto nella community"),
+        ("regole", "public_ro", "Le regole del server"),
+        ("verifica", "verify", "Verificati con il tuo account FACEIT per entrare"),
     ]),
     ("📢 INFO", [
-        ("annunci", "text", "members_ro", "Annunci ufficiali"),
-        ("ruoli", "text", "bot_ro", "Scegli le notifiche che vuoi ricevere"),
-        ("collega-faceit", "text", "bot_ro", "Collega il tuo account FACEIT"),
+        ("annunci", "members_ro", "Annunci ufficiali"),
     ]),
     ("🏆 LEAGUE", [
-        ("league", "text", "bot_ro", "Classifica del mese: +15 a vittoria, -9 a sconfitta. Si aggiorna da sola"),
-        ("premi", "text", "members_ro", "I premi del mese e i vincitori"),
-        ("partite", "text", "bot_ro", "Il referto di ogni partita dei membri"),
-        ("classifica-elo", "text", "bot_ro", "Classifica elo del server, aggiornata in automatico"),
+        ("league", "bot_ro", "Classifica del mese: +15 a vittoria, -9 a sconfitta. Si aggiorna da sola"),
+        ("premi", "members_ro", "I premi del mese e i vincitori"),
+        ("partite", "bot_ro", "Il referto di ogni partita dei membri"),
+        ("classifica-elo", "bot_ro", "Classifica elo del server, aggiornata in automatico"),
     ]),
     ("💬 COMMUNITY", [
-        ("generale", "text", "members", "Chiacchiere su CS e non solo"),
-        ("cerco-team", "text", "members", "Cerchi compagni? Scrivi livello, ruolo e orario"),
-        ("clip", "text", "members", "Clutch, ace e momenti assurdi"),
-        ("utility", "text", "members", "Smoke, flash e molotov: lineup e consigli"),
-        ("scout", "text", "members", "Usa /scout con il link della match room prima del veto"),
-        ("off-topic", "text", "members", "Tutto il resto"),
-    ]),
-    ("🔊 VOCALI", [
-        ("Lobby", "voice", "members", 0),
-        ("Squadra 1", "voice", "members", 5),
-        ("Squadra 2", "voice", "members", 5),
+        ("generale", "members", "Chiacchiere su CS e non solo"),
+        ("scout", "members", "Usa /scout con il link della match room prima del veto"),
     ]),
     ("🛡️ STAFF", [
-        ("staff-chat", "text", "staff", "Solo staff"),
-        ("log", "text", "staff", "Log del bot"),
-        ("Staff", "voice", "staff", 0),
+        ("staff-chat", "staff", "Solo staff"),
     ]),
 ]
 
@@ -63,40 +50,30 @@ La community italiana di **Counter-Strike 2** su **FACEIT**.
 
 **Per entrare**
 1. Leggi le <#{rules}>
-2. Vai in <#{verify}>, clicca **Entra nella community** e accedi con FACEIT
+2. Vai in <#{verify}>, clicca **Verificati con FACEIT** e accedi con il tuo account
 
-Da lì in poi le tue partite contano da sole: classifica in <#{league}>, premi in <#{prizes}>. Buon game! 🎯"""
+Da quel momento le tue partite contano da sole: classifica in <#{league}>, premi in <#{prizes}>. Buon game! 🎯"""
 
 RULES = """# Regole di {name} 📜
 
-**1. Rispetto.** Il trash talk in partita ci sta, insulti personali, razzismo e discriminazioni no.
+**1. Rispetto.** Il trash talk in partita ci sta; insulti personali, razzismo e discriminazioni no.
 **2. Niente cheat, boosting o account altrui.** Ban immediato e definitivo.
-**3. Un solo account FACEIT a testa**, il tuo.
+**3. Un solo account FACEIT a testa**, il tuo, verificato con il login.
 **4. Niente spam, pubblicità o link sospetti.**
-**5. Usa i canali giusti**: clip in #clip, lineup in #utility, ricerca compagni in #cerco-team.
-**6. Niente contenuti NSFW.**
-**7. Lo staff ha l'ultima parola.** Problemi? Scrivi a un membro dello 🛡️ Staff.
+**5. Niente contenuti NSFW.**
+**6. Lo staff ha l'ultima parola.** Per qualsiasi problema scrivi a un membro dello 🛡️ Staff.
 
-Entrando nella community accetti queste regole. 🤝"""
+Verificandoti accetti queste regole. 🤝"""
 
-VERIFY = """## Pronto a entrare?
-Clicca il pulsante e accedi con il tuo **account FACEIT**: così verifichiamo che sei tu, colleghiamo il tuo profilo e il tuo nome nel server diventa il tuo nick FACEIT.
+VERIFY = """## Verificati per entrare 🔐
+Clicca il pulsante e accedi con il tuo **account FACEIT**. In pochi secondi:
 
-Entrando confermi di aver letto e accettato le <#{rules}>."""
+✅ entri nella community e vedi tutti i canali
+🔗 il tuo account FACEIT viene collegato: le tue partite contano per la league
+🏷️ il tuo nome nel server diventa il tuo nickname FACEIT
+🎨 ricevi il ruolo con il tuo livello FACEIT
 
-ROLES_TEXT = """## 🔔 Notifiche
-Scegli per cosa vuoi essere taggato. Clicca di nuovo per toglierla.
-
-🔔 **Eventi**: novità sulla league, premi e annunci
-🔔 **Cerco team**: quando qualcuno cerca compagni"""
-
-LINK_TEXT = """## 🎮 Collega il tuo FACEIT
-Clicca il pulsante e scrivi il tuo nickname FACEIT.
-
-Da quel momento:
-• ogni tua partita compare in <#{matches}>
-• prendi punti nella **league del mese** (+15 vittoria, −9 sconfitta) e giochi per i premi
-• ricevi il ruolo con il tuo **livello FACEIT**"""
+Verificandoti confermi di aver letto e accettato le <#{rules}>."""
 
 PRIZES = """# 🎁 Premi della league
 
@@ -107,9 +84,9 @@ A fine mese i primi della classifica in <#{league}> vincono:
 🥉 **3° posto**: _da definire_
 
 **Come funziona**
-• Conta ogni partita FACEIT CS2 giocata dopo esserti verificato: **+15** vittoria, **−9** sconfitta
+• Conta ogni partita FACEIT CS2 giocata dopo esserti verificato: **+15** se vinci, **−9** se perdi
 • La classifica si azzera il 1° di ogni mese
 • I vincitori vengono annunciati qui e taggati
-• Partecipare è gratis. Account condivisi, smurf o boosting = esclusione
+• Partecipare è gratis. Account condivisi, smurf o boosting portano all'esclusione
 
-Lo staff contatta i vincitori per la consegna del premio."""
+Lo staff contatta i vincitori per la consegna dei premi."""

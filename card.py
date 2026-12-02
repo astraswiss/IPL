@@ -49,7 +49,7 @@ def render_card(match: dict, teams: list[dict], mvp_nick: str | None) -> io.Byte
 
     # Header: accent bar, result, map, score
     d.rectangle([0, 0, W, 10], fill=accent)
-    d.text((PAD, 44), "VICTORY" if match["won"] else "DEFEAT", font=_font("InterDisplay-Black.otf", 72), fill=accent)
+    d.text((PAD, 44), "VITTORIA" if match["won"] else "SCONFITTA", font=_font("InterDisplay-Black.otf", 72), fill=accent)
     d.text((PAD, 132), match["map"].upper(), font=_font("InterDisplay-Bold.otf", 34), fill=MUTED)
     score = match["score"].replace(" ", "").replace("/", " : ")
     sf = _font("InterDisplay-Black.otf", 96)
@@ -58,7 +58,7 @@ def render_card(match: dict, teams: list[dict], mvp_nick: str | None) -> io.Byte
 
     # Column headers
     xs = {"kda": 640, "kd": 810, "adr": 950, "hs": 1090}
-    cols = [("PLAYER", PAD + 24, "l"), ("K / D / A", xs["kda"], "c"),
+    cols = [("GIOCATORE", PAD + 24, "l"), ("K / D / A", xs["kda"], "c"),
             ("K/D", xs["kd"], "c"), ("ADR", xs["adr"], "c"), ("HS%", xs["hs"], "c")]
     y = HEADER_H
     hf = _font("Inter-SemiBold.otf", 20)
@@ -75,7 +75,7 @@ def render_card(match: dict, teams: list[dict], mvp_nick: str | None) -> io.Byte
         ours = ti == 0
         team_won = match["won"] if ours else not match["won"]
         tcol = WIN if team_won else LOSS
-        label = "YOUR TEAM" if ours else "OPPONENTS"
+        label = "LA TUA SQUADRA" if ours else "AVVERSARI"
         d.rectangle([PAD, y + 14, PAD + 6, y + TEAM_H - 14], fill=tcol)
         d.text((PAD + 20, y + TEAM_H / 2), f"{label}  ·  {team['score']}", font=tf, fill=tcol, anchor="lm")
         y += TEAM_H
@@ -137,14 +137,14 @@ def render_leaderboard(title: str, rows: list[dict], updated: str) -> io.BytesIO
     img = Image.new("RGB", (W, h), BG)
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, 10], fill=ORANGE)
-    d.text((PAD, 44), "LEADERBOARD", font=_font("InterDisplay-Black.otf", 64), fill=TEXT)
+    d.text((PAD, 44), "CLASSIFICA ELO", font=_font("InterDisplay-Black.otf", 64), fill=TEXT)
     d.text((PAD, 120), title.upper(), font=_font("InterDisplay-Bold.otf", 28), fill=MUTED)
 
     hf = _font("Inter-SemiBold.otf", 20)
     y = head_h
     d.text((PAD + 24, y), "#", font=hf, fill=MUTED)
-    d.text((PAD + 110, y), "PLAYER", font=hf, fill=MUTED)
-    d.text((880, y), "LEVEL", font=hf, fill=MUTED, anchor="ma")
+    d.text((PAD + 110, y), "GIOCATORE", font=hf, fill=MUTED)
+    d.text((880, y), "LIVELLO", font=hf, fill=MUTED, anchor="ma")
     d.text((W - PAD - 24, y), "ELO", font=hf, fill=MUTED, anchor="ra")
     y += 40
 
@@ -154,7 +154,7 @@ def render_leaderboard(title: str, rows: list[dict], updated: str) -> io.BytesIO
     lf = _font("InterDisplay-Black.otf", 22)
     medal = {1: GOLD, 2: (192, 198, 210), 3: (205, 127, 50)}
     if not rows:
-        d.text((W / 2, y + 30), "Nobody linked yet: use /link", font=vf, fill=MUTED, anchor="mm")
+        d.text((W / 2, y + 30), "Ancora nessun giocatore verificato", font=vf, fill=MUTED, anchor="mm")
     for i, r in enumerate(rows, start=1):
         d.rounded_rectangle([PAD, y, W - PAD, y + row_h - 8], radius=12,
                             fill=PANEL if i % 2 else PANEL_ALT)
@@ -169,7 +169,7 @@ def render_leaderboard(title: str, rows: list[dict], updated: str) -> io.BytesIO
         y += row_h
 
     ff = _font("Inter-Medium.otf", 20)
-    d.text((PAD, h - PAD - 10), f"FACEIT · CS2 · updated {updated}", font=ff, fill=MUTED, anchor="lm")
+    d.text((PAD, h - PAD - 10), f"FACEIT · CS2 · aggiornata il {updated}", font=ff, fill=MUTED, anchor="lm")
     d.rectangle([W - PAD - 60, h - PAD - 13, W - PAD, h - PAD - 7], fill=ORANGE)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
@@ -185,14 +185,14 @@ def render_league(title: str, month_label: str, rows: list[dict], min_stack: int
     img = Image.new("RGB", (W, h), BG)
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, 10], fill=GOLD)
-    d.text((PAD, 44), "MONTHLY LEAGUE", font=_font("InterDisplay-Black.otf", 64), fill=TEXT)
+    d.text((PAD, 44), "LEAGUE DEL MESE", font=_font("InterDisplay-Black.otf", 64), fill=TEXT)
     d.text((PAD, 120), f"{title} · {month_label}".upper(), font=_font("InterDisplay-Bold.otf", 28), fill=MUTED)
     hf = _font("Inter-SemiBold.otf", 20)
     y = head_h
     d.text((PAD + 24, y), "#", font=hf, fill=MUTED)
-    d.text((PAD + 110, y), "PLAYER", font=hf, fill=MUTED)
-    d.text((850, y), "W - L", font=hf, fill=MUTED, anchor="ma")
-    d.text((W - PAD - 24, y), "POINTS", font=hf, fill=MUTED, anchor="ra")
+    d.text((PAD + 110, y), "GIOCATORE", font=hf, fill=MUTED)
+    d.text((850, y), "V - S", font=hf, fill=MUTED, anchor="ma")
+    d.text((W - PAD - 24, y), "PUNTI", font=hf, fill=MUTED, anchor="ra")
     y += 40
     rf = _font("InterDisplay-Black.otf", 30)
     nf = _font("Inter-SemiBold.otf", 30)
@@ -200,7 +200,7 @@ def render_league(title: str, month_label: str, rows: list[dict], min_stack: int
     pf = _font("InterDisplay-Black.otf", 32)
     medal = {1: GOLD, 2: (192, 198, 210), 3: (205, 127, 50)}
     if not rows:
-        d.text((W / 2, y + 30), "No matches yet this month", font=vf, fill=MUTED, anchor="mm")
+        d.text((W / 2, y + 30), "Ancora nessuna partita questo mese", font=vf, fill=MUTED, anchor="mm")
     for i, r in enumerate(rows, start=1):
         d.rounded_rectangle([PAD, y, W - PAD, y + row_h - 8], radius=12, fill=PANEL if i % 2 else PANEL_ALT)
         cy = y + (row_h - 8) / 2
@@ -211,8 +211,8 @@ def render_league(title: str, month_label: str, rows: list[dict], min_stack: int
         d.text((W - PAD - 24, cy), str(r["points"]), font=pf, fill=pcol, anchor="rm")
         y += row_h
     ff = _font("Inter-Medium.otf", 20)
-    rule = "Full stack only" if min_stack >= 5 else ("Every match" if min_stack <= 1 else f"{min_stack}+ stack")
-    d.text((PAD, h - PAD - 10), f"{rule} · win +15 · loss -9", font=ff, fill=MUTED, anchor="lm")
+    rule = "Solo full stack" if min_stack >= 5 else ("Conta ogni partita" if min_stack <= 1 else f"Almeno {min_stack} insieme")
+    d.text((PAD, h - PAD - 10), f"{rule} · vittoria +15 · sconfitta −9", font=ff, fill=MUTED, anchor="lm")
     d.rectangle([W - PAD - 60, h - PAD - 13, W - PAD, h - PAD - 7], fill=GOLD)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
