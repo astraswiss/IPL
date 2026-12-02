@@ -16,6 +16,7 @@ from discord import app_commands
 from discord.ext import tasks
 from dotenv import load_dotenv
 
+from card import render_card
 from db import DB
 from faceit import Faceit, FaceitError, parse_stats
 load_dotenv()
@@ -34,7 +35,8 @@ client = discord.Client(intents=intents)
 tree = app_commands.CommandTree(client)
 
 
-async def build_report(guild_id: int, match_id: str) -> discord.Embed | None:
+async def build_report(guild_id: int, match_id: str) -> dict | None:
+    """Returns kwargs for channel.send(): text with mentions, the PNG card, a link button."""
     raw = await faceit.match_stats(match_id)
     m = parse_stats(raw)
     if not m:
@@ -44,28 +46,24 @@ async def build_report(guild_id: int, match_id: str) -> discord.Embed | None:
     if not ours:
         return None
 
-    won = ours[0]["won"]
     # If linked players are on both teams, report from the first one's perspective.
-    color = discord.Color.green() if won else discord.Color.red()
-    title = f"{'✅ Win' if won else '❌ Loss'} on {m['map']} · {m['score']}"
-    e = discord.Embed(
-        title=title, color=color, url=f"https://www.faceit.com/it/cs2/room/{match_id}"
-    )
-    for p in sorted(ours, key=lambda x: x["kills"], reverse=True):
-        e.add_field(
-            name=p["nickname"],
-            value=(
-                f"<@{p['user_id']}>\n"
-                f"**{p['kills']}/{p['deaths']}/{p['assists']}** · K/D {p['kd']:.2f}\n"
-                f"ADR {p['adr']:.0f} · HS {p['hs']}%"
-            ),
-            inline=True,
-        )
+    won = ours[0]["won"]
+    ours.sort(key=lambda x: x["kills"], reverse=True)
+    mvp = None
     if len(ours) > 1:
-        mvp = max(ours, key=lambda p: p["adr"] + p["kd"] * 30 + p["mvps"] * 3)
-        e.add_field(name="🏆 MVP", value=mvp["nickname"], inline=False)
-    e.set_footer(text="FACEIT · CS2")
-    return e
+        mvp = max(ours, key=lambda p: p["adr"] + p["kd"] * 30 + p["mvps"] * 3)["nickname"]
+    png = render_card({"map": m["map"], "score": m["score"], "won": won}, ours, mvp)
+
+    view = discord.ui.View()
+    view.add_item(discord.ui.Button(
+        label="Match room", style=discord.ButtonStyle.link,
+        url=f"https://www.faceit.com/en/cs2/room/{match_id}",
+    ))
+    return {
+        "content": " ".join(f"<@{p['user_id']}>" for p in ours),
+        "file": discord.File(png, filename=f"match-{match_id}.png"),
+        "view": view,
+    }
 
 
 async def post_report(guild_id: int, match_id: str):
@@ -77,9 +75,9 @@ async def post_report(guild_id: int, match_id: str):
         return
     if not db.mark_posted(guild_id, match_id):
         return  # already posted (e.g. several members in the same match)
-    embed = await build_report(guild_id, match_id)
-    if embed:
-        await channel.send(embed=embed)
+    report = await build_report(guild_id, match_id)
+    if report:
+        await channel.send(**report)
 
 
 @tasks.loop(seconds=POLL_SECONDS)
@@ -220,9 +218,9 @@ async def last(inter: discord.Interaction):
     if not recent:
         await inter.followup.send("No matches found.")
         return
-    embed = await build_report(inter.guild_id, recent[0]["match_id"])
-    if embed:
-        await inter.followup.send(embed=embed)
+    report = await build_report(inter.guild_id, recent[0]["match_id"])
+    if report:
+        await inter.followup.send(**report)
     else:
         await inter.followup.send("Stats not available yet.")
 

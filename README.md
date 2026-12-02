@@ -1,6 +1,6 @@
 # FACEIT Bot
 
-After every FACEIT CS2 match played by linked members, the bot posts a report in the server with the result, everyone's stats and the MVP.
+After every FACEIT CS2 match played by linked members, the bot posts an image card in the server with the result, everyone's stats and the MVP.
 
 ## Install on a Raspberry Pi
 
