@@ -39,3 +39,13 @@ cd ~/faceit-bot && git pull && sudo systemctl restart faceit-bot
 - `/last`: report of your latest match right away (good for testing)
 
 The bot checks for new matches every 3 minutes (`POLL_SECONDS`). A FACEIT account can only be linked to one member per server.
+
+## Auto-update
+
+Once the bot runs as a service, this checks GitHub every 2 minutes and restarts the bot when there is new code:
+
+```bash
+(crontab -l 2>/dev/null; echo "*/2 * * * * $HOME/faceit-bot/update.sh >> $HOME/faceit-bot/update.log 2>&1") | crontab -
+```
+
+Log: `cat ~/faceit-bot/update.log`
