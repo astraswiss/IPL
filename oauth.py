@@ -98,18 +98,31 @@ async def _exchange(code: str, verifier: str) -> dict:
     return {"player_id": player_id, "nickname": nickname}
 
 
+def _logo_uri() -> str:
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "faceit_wordmark.png")
+    try:
+        with open(path, "rb") as fh:
+            return "data:image/png;base64," + base64.b64encode(fh.read()).decode()
+    except OSError:
+        return ""
+
+
+LOGO = _logo_uri()
+
 PAGE = """<!doctype html><html lang="it"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
 <style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#121419;color:#eceef3;
 font-family:system-ui,-apple-system,Segoe UI,sans-serif}}.c{{max-width:420px;padding:32px;text-align:center}}
 h1{{font-size:28px;margin:0 0 12px}}p{{color:#8c92a0;line-height:1.5}}.a{{height:6px;background:{color};
-border-radius:3px;margin-bottom:28px}}</style></head><body><div class="c"><div class="a"></div>
+border-radius:3px;margin-bottom:28px}}.l{{width:180px;margin:0 auto 28px;display:block}}</style></head>
+<body><div class="c">{logo}<div class="a"></div>
 <h1>{title}</h1><p>{text}</p></div></body></html>"""
 
 
 def _page(title: str, text: str, ok: bool) -> web.Response:
     return web.Response(
-        text=PAGE.format(title=html.escape(title), text=html.escape(text), color="#2ecc71" if ok else "#e74c3c"),
+        text=PAGE.format(title=html.escape(title), text=html.escape(text), color="#2ecc71" if ok else "#e74c3c",
+                         logo=f'<img class="l" src="{LOGO}" alt="FACEIT">' if LOGO else ""),
         content_type="text/html",
     )
 

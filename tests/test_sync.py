@@ -4,16 +4,17 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.update(DISCORD_TOKEN="x", FACEIT_API_KEY="y", DB_PATH="/tmp/test_sync.db")
 if os.path.exists("/tmp/test_sync.db"): os.remove("/tmp/test_sync.db")
-import bot, discord, server_layout
+import bot, discord, discord, server_layout
 ids = itertools.count(1000); CH = {}
 MSGS = {}
 class Author: id = 1
 class Msg:
     def __init__(s, content="", interaction=None, chan=None, file=None):
         s.id = next(ids); s.content = content; s.author = Author(); MSGS[s.id] = s
-        s.pinned = False; s.interaction_metadata = interaction; s.chan = chan; s.file = file
-    async def edit(s, content=None, attachments=None, **k):
+        s.pinned = False; s.interaction_metadata = interaction; s.chan = chan; s.file = file; s.view = None
+    async def edit(s, content=None, attachments=None, view=None, **k):
         if content is not None: s.content = content
+        if view is not None: s.view = view
         if attachments: s.file = attachments[0].filename
     async def pin(s, reason=None): s.pinned = True
     async def delete(s):
@@ -32,7 +33,7 @@ class Chan:
         s.name=name; s.id=next(ids); s.g=g; s.kind=kind; s.category_id=cat.id if cat else None
         s.overwrites=ow or {}; s.topic=topic; s.sent=[]; s.edits=0; CH[s.id]=s
     async def send(s, content=None, view=None, file=None, **k):
-        m = Msg(content or "", chan=s, file=file.filename if file else None); s.sent.append(m); return m
+        m = Msg(content or "", chan=s, file=file.filename if file else None); m.view = view; s.sent.append(m); return m
     async def fetch_message(s, mid):
         if mid in MSGS: return MSGS[mid]
         raise discord.NotFound(type("R", (), {"status": 404, "reason": "x"})(), "gone")
@@ -56,7 +57,7 @@ class Guild:
     id=1; name="IPL"
     def __init__(s):
         s.me=Me(); s.me.top_role=Role("bot", s); s.roles=[Role("@everyone", s)]; s.default_role=s.roles[0]
-        s.channels=[Chan("general", s, "text")]
+        s.channels=[Chan("general", s, "text")]; s.emojis=[]
     categories = property(lambda s: [c for c in s.channels if c.kind == "cat"])
     text_channels = property(lambda s: [c for c in s.channels if c.kind == "text"])
     voice_channels = property(lambda s: [c for c in s.channels if c.kind == "voice"])
@@ -68,6 +69,9 @@ class Guild:
     async def create_role(s, name, colour=None, hoist=False, permissions=None, mentionable=False, reason=None):
         r=Role(name, s, permissions, hoist, colour.value if colour else 0); s.roles.append(r); return r
     async def edit_role_positions(s, positions, reason=None): pass
+    async def create_custom_emoji(s, name, image, reason=None):
+        assert image[:4] == b"\x89PNG"
+        e = discord.PartialEmoji(name=name, id=900 + len(s.emojis)); s.emojis.append(e); return e
     def get_member(s, u): return None
 g = Guild(); u = User()
 bot.client.get_channel = lambda i: CH.get(i)
@@ -77,6 +81,10 @@ async def main():
     await bot.rebuild_server(g, u, "IPL")
     n0 = len(g.channels); print("after rebuild:", n0, "channels, general gone:", all(c.name != "general" for c in g.channels))
     r = await bot.sync_server(g); print("resync:", bot._report_text(r))
+    assert [e.name for e in g.emojis] == ["faceit"], g.emojis   # uploaded once, not twice
+    ver = next(c for c in g.text_channels if c.name == "verifica")
+    vmsg = [m for m in ver.sent if m.content][-1]
+    assert vmsg.view and str(vmsg.view.verify.emoji).startswith("<:faceit:"), vmsg.view
     # add an event room + a voice room to the layout and an unknown channel to the server
     server_layout.LAYOUT[1][1].append(("eventi", "members_ro", "Tornei e serate"))
     server_layout.LAYOUT.append(("🔊 VOCALI", [("Lobby", "members", None, "voice")]))

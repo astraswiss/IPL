@@ -24,6 +24,21 @@ ORANGE = (255, 85, 0)  # FACEIT orange
 GOLD = (241, 196, 15)
 
 
+_ICON = Path(__file__).parent / "assets" / "faceit_icon.png"
+_icon_cache = {}
+
+
+def _faceit_mark(img, x: int, cy: int, size: int) -> int:
+    """Paste the small FACEIT icon at (x, centre y); returns the x where text can start."""
+    if not _ICON.exists():
+        return x
+    if size not in _icon_cache:
+        _icon_cache[size] = Image.open(_ICON).convert("RGBA").resize((size, size), Image.LANCZOS)
+    icon = _icon_cache[size]
+    img.paste(icon, (int(x), int(cy - size / 2)), icon)
+    return x + size + 8
+
+
 def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(FONTS / name), size)
 
@@ -114,7 +129,8 @@ def render_card(match: dict, teams: list[dict], mvp_nick: str | None) -> io.Byte
 
     # Footer
     ff = _font("Inter-Medium.otf", 20)
-    d.text((PAD, h - PAD - 10), "FACEIT · CS2", font=ff, fill=MUTED, anchor="lm")
+    fx = _faceit_mark(img, PAD, h - PAD - 10, 26)
+    d.text((fx, h - PAD - 10), "FACEIT · CS2", font=ff, fill=MUTED, anchor="lm")
     d.rectangle([W - PAD - 60, h - PAD - 13, W - PAD, h - PAD - 7], fill=ORANGE)
 
     buf = io.BytesIO()
@@ -183,7 +199,8 @@ def _board(title: str, subtitle: str, cols: list[tuple[str, int, str]], rows: li
     d.rounded_rectangle([PAD, cta_y - 34, W - PAD, cta_y + 34], radius=34, fill=B_PANEL2)
     d.text((W / 2, cta_y), "Scrivi /rank per vedere la tua posizione",
            font=_font("Inter-SemiBold.otf", 26), fill=B_GREEN, anchor="mm")
-    d.text((PAD, h - 50), footer, font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="lm")
+    fx = _faceit_mark(img, PAD, h - 50, 28)
+    d.text((fx, h - 50), footer, font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="lm")
     d.rectangle([0, h - 10, W, h], fill=B_GREEN)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
@@ -355,7 +372,8 @@ def render_scout(title: str, subtitle: str, players: list[dict], maps: list[tupl
             d.text((PAD + 32, y + 14), _fit(d, t, tf, W - 2 * PAD - 40), font=tf, fill=B_TEXT, anchor="lm")
             y += 46
 
-    d.text((PAD, h - 50), "FACEIT · CS2 · BAN = le loro mappe migliori, PICK = le loro peggiori",
+    fx = _faceit_mark(img, PAD, h - 50, 28)
+    d.text((fx, h - 50), "FACEIT · CS2 · BAN = le loro mappe migliori, PICK = le loro peggiori",
            font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="lm")
     d.rectangle([0, h - 10, W, h], fill=B_GREEN)
     buf = io.BytesIO()

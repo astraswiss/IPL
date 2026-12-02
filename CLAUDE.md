@@ -58,6 +58,7 @@ Redirect URI registrata su FACEIT App Studio: `https://pi.tailc904d0.ts.net/face
 
 - Il Data API pubblico di FACEIT **non restituisce il FACEIT Rating** né le foto profilo in modo affidabile: sono stati provati e tolti di proposito.
 - Partita in corso: il Data API di solito non la mostra. `/scout` senza link usa `Faceit.ongoing_match`, che prova la cronologia e poi l'endpoint non ufficiale del sito FACEIT (`groupByState`, senza chiave). Se FACEIT lo cambia, `/scout` senza link risponde "nessuna partita in corso": il link funziona sempre. Nel log restano le righe `LIVE-TEST`.
+- Logo FACEIT in `assets/` (`faceit_icon.png`, `faceit_wordmark.png` bianco per sfondi scuri): emoji `:faceit:` caricata dalla sincronizzazione e usata sui pulsanti (verifica, login, match room), logo sulla pagina dopo il login, iconcina accanto a "FACEIT · CS2" in fondo alle immagini. Mai il logo grande sulle immagini IPL.
 - Il database è `bot.db`; i backup giornalieri sono in `backups/` (ultimi 14 giorni).
 
 ## Lavorare da VS Code

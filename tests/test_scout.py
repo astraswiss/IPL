@@ -41,7 +41,7 @@ class Resp:
     async def send_message(self, *a, **k): sent.append((a, k))
 class FU:
     async def send(self, *a, **k): sent.append((a, k))
-class I: guild_id = 1; response = Resp(); followup = FU(); user = type("U", (), {"id": 111})()
+class I: guild_id = 1; guild = None; response = Resp(); followup = FU(); user = type("U", (), {"id": 111})()
 asyncio.run(bot.scout_cmd.callback(I(), f"https://www.faceit.com/en/cs2/room/{mid}"))
 a, k = sent[-1]
 files = k.get("files")

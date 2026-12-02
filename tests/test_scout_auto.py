@@ -29,7 +29,7 @@ class Resp:
 class FU:
     async def send(self, t=None, files=None, **k): out.append((t, files))
 def inter(uid):
-    class I: guild_id = 1; response = Resp(); followup = FU()
+    class I: guild_id = 1; guild = None; response = Resp(); followup = FU()
     I.user = type("U", (), {"id": uid})()
     return I()
 

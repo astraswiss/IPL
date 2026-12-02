@@ -213,6 +213,16 @@ async def before_poll():
     await client.wait_until_ready()
 
 
+FACEIT_EMOJI = "faceit"
+FACEIT_ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "faceit_icon.png")
+
+
+def faceit_emoji(guild: discord.Guild | None, fallback: str):
+    """The server's :faceit: emoji (uploaded by the layout sync), or a plain emoji."""
+    e = discord.utils.get(guild.emojis, name=FACEIT_EMOJI) if guild else None
+    return e or fallback
+
+
 async def send_login_link(inter: discord.Interaction):
     """Ephemeral message with the personal 'Login with FACEIT' button (the only way to link)."""
     if not oauth.enabled():
@@ -226,7 +236,8 @@ async def send_login_link(inter: discord.Interaction):
         await inter.response.send_message("Il login FACEIT non è raggiungibile in questo momento, riprova tra poco.", ephemeral=True)
         return
     view = discord.ui.View()
-    view.add_item(discord.ui.Button(label="Accedi con FACEIT", emoji="🔐", style=discord.ButtonStyle.link, url=url))
+    view.add_item(discord.ui.Button(label="Accedi con FACEIT", emoji=faceit_emoji(inter.guild, "🔐"),
+                                    style=discord.ButtonStyle.link, url=url))
     await inter.response.send_message(
         "Accedi con il tuo account FACEIT per verificarti. Il link è personale e vale 15 minuti.",
         view=view, ephemeral=True)
@@ -536,7 +547,8 @@ async def scout_cmd(inter: discord.Interaction, stanza: str | None = None):
         await inter.followup.send("Non riesco a caricare le statistiche degli avversari, riprova tra poco.")
         return
     view = discord.ui.View()
-    view.add_item(discord.ui.Button(label="Apri la match room", style=discord.ButtonStyle.link,
+    view.add_item(discord.ui.Button(label="Apri la match room", emoji=faceit_emoji(inter.guild, "🎮"),
+                                    style=discord.ButtonStyle.link,
                                     url=f"https://www.faceit.com/it/cs2/room/{match_id}"))
     await inter.followup.send(files=files, view=view)
 
@@ -706,8 +718,10 @@ def _role(guild: discord.Guild, key: str) -> discord.Role | None:
 
 
 class VerifyView(discord.ui.View):
-    def __init__(self):
+    def __init__(self, emoji=None):
         super().__init__(timeout=None)
+        if emoji is not None:
+            self.verify.emoji = emoji
 
     @discord.ui.button(label="Verificati con FACEIT", emoji="✅", style=discord.ButtonStyle.success,
                        custom_id="setup:verify")
@@ -836,6 +850,14 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
                             reason="sync layout")
             report["fixed"].append(f"@{spec['name']}")
         roles[spec["key"]] = role
+    # FACEIT logo as a server emoji, used on the login and match room buttons
+    if discord.utils.get(guild.emojis, name=FACEIT_EMOJI) is None and os.path.exists(FACEIT_ICON):
+        try:
+            with open(FACEIT_ICON, "rb") as fh:
+                await guild.create_custom_emoji(name=FACEIT_EMOJI, image=fh.read(), reason="sync layout")
+            report["created"].append(f":{FACEIT_EMOJI}:")
+        except discord.HTTPException as ex:
+            log.warning("could not upload the FACEIT emoji: %s", ex)
     if any(r.startswith("@") for r in report["created"]):
         try:
             top = guild.me.top_role.position
@@ -967,8 +989,9 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
             continue
         chan = ch[cname]
         body = text.format(**fmt)
-        h = hashlib.sha1(body.encode()).hexdigest()
-        view = VerifyView() if cname == "verifica" else None
+        view = VerifyView(faceit_emoji(guild, "✅")) if cname == "verifica" else None
+        # the verify button's emoji is part of the message too
+        h = hashlib.sha1((body + (str(view.verify.emoji) if view else "")).encode()).hexdigest()
         rec = db.content_msg(guild.id, chan.id)
         msg = None
         if rec:
@@ -990,7 +1013,7 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
             except (discord.HTTPException, AttributeError):
                 msg = None
         if msg is not None:
-            if msg.content != body:
+            if msg.content != body or view:
                 await msg.edit(content=body, **({"view": view} if view else {}))
                 report["fixed"].append(f"testo #{cname}")
         else:
