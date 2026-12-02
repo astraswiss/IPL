@@ -51,7 +51,10 @@ async def build_report(guild_id: int, match_id: str) -> dict | None:
     ours.sort(key=lambda x: x["kills"], reverse=True)
     mvp = None
     if len(ours) > 1:
-        mvp = max(ours, key=lambda p: p["adr"] + p["kd"] * 30 + p["mvps"] * 3)["nickname"]
+        if all(p.get("rating") is not None for p in ours):
+            mvp = max(ours, key=lambda p: p["rating"])["nickname"]
+        else:
+            mvp = max(ours, key=lambda p: p["adr"] + p["kd"] * 30 + p["mvps"] * 3)["nickname"]
     avatars = await asyncio.gather(*(faceit.avatar(p["player_id"]) for p in ours))
     for p, a in zip(ours, avatars):
         p["avatar"] = a

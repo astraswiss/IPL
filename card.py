@@ -77,8 +77,15 @@ def render_card(match: dict, players: list[dict], mvp_nick: str | None) -> io.By
     d.text((W - PAD - sw, 40), score, font=sf, fill=TEXT)
 
     # Column headers
-    cols = [("PLAYER", PAD + 18 + AV + 16, "l"), ("K / D / A", 640, "c"), ("K/D", 810, "c"),
-            ("ADR", 950, "c"), ("HS%", 1090, "c")]
+    has_rating = any(p.get("rating") is not None for p in players)
+    if has_rating:
+        xs = {"kda": 560, "rating": 700, "kd": 820, "adr": 940, "hs": 1070}
+    else:
+        xs = {"kda": 640, "kd": 810, "adr": 950, "hs": 1090}
+    cols = [("PLAYER", PAD + 18 + AV + 16, "l"), ("K / D / A", xs["kda"], "c")]
+    if has_rating:
+        cols.append(("RATING", xs["rating"], "c"))
+    cols += [("K/D", xs["kd"], "c"), ("ADR", xs["adr"], "c"), ("HS%", xs["hs"], "c")]
     y = HEADER_H
     hf = _font("Inter-SemiBold.otf", 20)
     for label, x, align in cols:
@@ -104,11 +111,15 @@ def render_card(match: dict, players: list[dict], mvp_nick: str | None) -> io.By
             bw = d.textlength("MVP", font=bf) + 20
             d.rounded_rectangle([nx, cy - 15, nx + bw, cy + 15], radius=8, fill=GOLD)
             d.text((nx + bw / 2, cy), "MVP", font=bf, fill=BG, anchor="mm")
-        values = [
-            (f"{p['kills']} / {p['deaths']} / {p['assists']}", 640, TEXT),
-            (f"{p['kd']:.2f}", 810, _kd_color(p["kd"])),
-            (f"{p['adr']:.0f}", 950, TEXT),
-            (f"{p['hs']}%", 1090, TEXT),
+        values = [(f"{p['kills']} / {p['deaths']} / {p['assists']}", xs["kda"], TEXT)]
+        if has_rating:
+            r = p.get("rating")
+            values.append((f"{r:.2f}" if r is not None else "-", xs["rating"],
+                           _kd_color(r) if r is not None else MUTED))
+        values += [
+            (f"{p['kd']:.2f}", xs["kd"], _kd_color(p["kd"])),
+            (f"{p['adr']:.0f}", xs["adr"], TEXT),
+            (f"{p['hs']}%", xs["hs"], TEXT),
         ]
         for text, x, color in values:
             d.text((x, cy), text, font=vf, fill=color, anchor="mm")

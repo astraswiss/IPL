@@ -1,5 +1,11 @@
 """Minimal async client for the FACEIT Data API v4."""
+import logging
+
 import aiohttp
+
+log = logging.getLogger("faceit")
+_logged_keys = False
+RATING_KEYS = ("FACEIT Rating", "Faceit Rating", "Rating")
 
 BASE = "https://open.faceit.com/data/v4"
 
@@ -69,11 +75,23 @@ def parse_stats(stats: dict) -> dict | None:
         return None
     rnd = rounds[0]
     rs = rnd.get("round_stats", {})
+    global _logged_keys
     players = {}
     for team in rnd.get("teams", []):
         team_id = team.get("team_id")
         for p in team.get("players", []):
             s = p.get("player_stats", {})
+            if not _logged_keys:
+                log.info("FACEIT player_stats keys: %s", sorted(s.keys()))
+                _logged_keys = True
+            rating = None
+            for key in RATING_KEYS:
+                if s.get(key) not in (None, "", "-"):
+                    try:
+                        rating = float(s[key])
+                        break
+                    except (TypeError, ValueError):
+                        pass
 
             def num(key, default=0.0):
                 try:
@@ -92,6 +110,7 @@ def parse_stats(stats: dict) -> dict | None:
                 "adr": num("ADR"),
                 "hs": int(num("Headshots %")),
                 "mvps": int(num("MVPs")),
+                "rating": rating,
             }
     return {
         "map": rs.get("Map", "?").replace("de_", "").capitalize(),
