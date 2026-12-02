@@ -194,3 +194,16 @@ class DB:
         cur = self.c.execute("INSERT OR IGNORE INTO league_announced VALUES (?,?)", (guild_id, month))
         self.c.commit()
         return cur.rowcount > 0
+
+    def _ensure_league_cfg(self):
+        self.c.execute("CREATE TABLE IF NOT EXISTS league_cfg (guild_id INTEGER PRIMARY KEY, min_stack INTEGER)")
+
+    def set_min_stack(self, guild_id, n: int):
+        self._ensure_league_cfg()
+        self.c.execute("INSERT OR REPLACE INTO league_cfg VALUES (?,?)", (guild_id, n))
+        self.c.commit()
+
+    def min_stack(self, guild_id, default: int = 2) -> int:
+        self._ensure_league_cfg()
+        r = self.c.execute("SELECT min_stack FROM league_cfg WHERE guild_id=?", (guild_id,)).fetchone()
+        return r[0] if r else default

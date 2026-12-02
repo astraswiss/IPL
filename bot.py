@@ -95,16 +95,18 @@ async def build_report(guild_id: int, match_id: str):
             f"level {ev['level']}, {ev['winrate']:.0f}% wins, avg K/D {ev['avg_kd']:.2f} "
             f"(this match {ev['match_kd']:.2f}) · <https://www.faceit.com/en/players/{p['nickname']}>"
         )
-    # Full stacks: a team made only of server members earns league points
+    # Stacks: server members playing together in the same team earn league points
     stacks = []
+    need = db.min_stack(guild_id)
     for tid in m["teams"]:
-        team_players = [p for p in everyone if p["team_id"] == tid]
-        if len(team_players) >= 5 and all(p["linked"] for p in team_players):
-            won_t = team_players[0]["won"]
+        members = [p for p in everyone if p["team_id"] == tid and p["linked"]]
+        if members and len(members) >= need:
+            won_t = members[0]["won"]
             stacks.append({"key": f"{match_id}:{tid}", "won": won_t,
-                           "user_ids": [linked[p["player_id"]] for p in team_players]})
+                           "user_ids": [linked[p["player_id"]] for p in members]})
             pts = LEAGUE_WIN if won_t else LEAGUE_LOSS
-            content += f"\n🏅 **Full stack!** +{pts} league points each"
+            label = "Full stack" if len(members) == 5 else f"{len(members)}-stack"
+            content += f"\n🏅 **{label}!** +{pts} league points each"
     opponents = [p for p in everyone if p["team_id"] != our_team]
     return {
         "meta": {"map": m["map"], "opponents": [(p["player_id"], p["nickname"]) for p in opponents],
@@ -539,11 +541,22 @@ def month_label(month: str) -> str:
     return time.strftime("%B %Y", time.strptime(month, "%Y-%m"))
 
 
-@tree.command(name="league", description="Monthly full-stack league: +15 per win, +9 per loss")
+@tree.command(name="leaguestack", description="How many server members must play together to earn league points")
+@app_commands.describe(players="1 = everyone scores alone, 5 = full stack only")
+@app_commands.default_permissions(manage_guild=True)
+async def leaguestack(inter: discord.Interaction, players: app_commands.Range[int, 1, 5]):
+    db.set_min_stack(inter.guild_id, players)
+    who = "every match counts, even solo" if players == 1 else (
+        "full stack only" if players == 5 else f"at least {players} server members in the same team")
+    await inter.response.send_message(f"Stack League: {who}. 👍", ephemeral=True)
+
+
+@tree.command(name="league", description="Monthly Stack League: +15 per win, +9 per loss")
 async def league(inter: discord.Interaction):
     await inter.response.defer()
     month = time.strftime("%Y-%m")
-    png = render_league(inter.guild.name, month_label(month), league_rows(inter.guild, month))
+    png = render_league(inter.guild.name, month_label(month), league_rows(inter.guild, month),
+                        db.min_stack(inter.guild_id))
     await inter.followup.send(file=discord.File(png, filename="league.png"))
 
 
@@ -559,7 +572,7 @@ async def league_month_end():
         if guild is None or channel is None or not db.league_mark_announced(guild_id, prev):
             continue
         rows = league_rows(guild, prev)
-        png = render_league(guild.name, month_label(prev), rows)
+        png = render_league(guild.name, month_label(prev), rows, db.min_stack(guild_id))
         text = f"🏆 **Stack League — {month_label(prev)} is over!**"
         if rows:
             text += f"\nWinner: <@{rows[0]['user_id']}> with **{rows[0]['points']} points**"

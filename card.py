@@ -177,7 +177,7 @@ def render_leaderboard(title: str, rows: list[dict], updated: str) -> io.BytesIO
     return buf
 
 
-def render_league(title: str, month_label: str, rows: list[dict]) -> io.BytesIO:
+def render_league(title: str, month_label: str, rows: list[dict], min_stack: int = 5) -> io.BytesIO:
     """rows: [{nickname, points, wins, losses}] sorted, best first."""
     row_h = 64
     head_h = 170
@@ -200,7 +200,7 @@ def render_league(title: str, month_label: str, rows: list[dict]) -> io.BytesIO:
     pf = _font("InterDisplay-Black.otf", 32)
     medal = {1: GOLD, 2: (192, 198, 210), 3: (205, 127, 50)}
     if not rows:
-        d.text((W / 2, y + 30), "No full-stack matches yet this month", font=vf, fill=MUTED, anchor="mm")
+        d.text((W / 2, y + 30), "No stack matches yet this month", font=vf, fill=MUTED, anchor="mm")
     for i, r in enumerate(rows, start=1):
         d.rounded_rectangle([PAD, y, W - PAD, y + row_h - 8], radius=12, fill=PANEL if i % 2 else PANEL_ALT)
         cy = y + (row_h - 8) / 2
@@ -210,7 +210,8 @@ def render_league(title: str, month_label: str, rows: list[dict]) -> io.BytesIO:
         d.text((W - PAD - 24, cy), str(r["points"]), font=pf, fill=medal.get(i, TEXT), anchor="rm")
         y += row_h
     ff = _font("Inter-Medium.otf", 20)
-    d.text((PAD, h - PAD - 10), "Full stack only · win +15 · loss +9", font=ff, fill=MUTED, anchor="lm")
+    rule = "Full stack only" if min_stack >= 5 else ("Every match" if min_stack <= 1 else f"{min_stack}+ stack")
+    d.text((PAD, h - PAD - 10), f"{rule} · win +15 · loss +9", font=ff, fill=MUTED, anchor="lm")
     d.rectangle([W - PAD - 60, h - PAD - 13, W - PAD, h - PAD - 7], fill=GOLD)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
