@@ -38,6 +38,8 @@ cd ~/faceit-bot && git pull && sudo systemctl restart faceit-bot
 - `/unlink`: unlink yourself (admins: `/unlink @user`)
 - `/last`: report of your latest match right away (good for testing)
 
+The bot checks for new matches every 2 minutes (`POLL_SECONDS`). A FACEIT account can only be linked to one member per server.
+
 
 ## Auto-update
 
