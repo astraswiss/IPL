@@ -34,7 +34,7 @@ cd ~/faceit-bot && git pull && sudo systemctl restart faceit-bot
 
 - `/channel` (admin): run it in the channel where reports should go
 - `/setup` (admin): posts the message with the "Link FACEIT" button
-- `/link nickname` or the button: everyone links their own account
+- `/link nickname` or the button: everyone links their own account (admins: `/link nickname @user`)
 - `/unlink`: unlink yourself (admins: `/unlink @user`)
 - `/last`: report of your latest match right away (good for testing)
 

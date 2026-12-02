@@ -2,7 +2,7 @@
 
 Commands:
   /setup           (admin) post the "Link FACEIT" button message
-  /link nickname   link your FACEIT account
+  /link nickname [user]  link your FACEIT account (admins can link others)
   /unlink [user]   unlink (admins can unlink others)
   /channel         (admin) set the channel for match reports
   /last            show the report of your latest match now
@@ -160,10 +160,17 @@ class LinkView(discord.ui.View):
 
 
 @tree.command(name="link", description="Link your FACEIT account")
-@app_commands.describe(nickname="Your FACEIT nickname")
-async def link(inter: discord.Interaction, nickname: str):
+@app_commands.describe(nickname="Your FACEIT nickname", user="Admins only: link this member instead of yourself")
+async def link(inter: discord.Interaction, nickname: str, user: discord.Member | None = None):
+    target = user or inter.user
+    if target.id != inter.user.id and not inter.user.guild_permissions.manage_guild:
+        await inter.response.send_message("Only admins can link other users.", ephemeral=True)
+        return
     await inter.response.defer(ephemeral=True)
-    await inter.followup.send(await do_link(inter.guild_id, inter.user.id, nickname), ephemeral=True)
+    msg = await do_link(inter.guild_id, target.id, nickname)
+    if target.id != inter.user.id:
+        msg = f"{target.mention}: {msg}"
+    await inter.followup.send(msg, ephemeral=True)
 
 
 @tree.command(name="unlink", description="Unlink your FACEIT account (admins can unlink others)")
