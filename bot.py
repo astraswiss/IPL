@@ -297,7 +297,9 @@ async def send_login_link(inter: discord.Interaction):
     view.add_item(discord.ui.Button(label="Accedi con FACEIT", emoji=faceit_emoji(inter.guild, "🔐"),
                                     style=discord.ButtonStyle.link, url=url))
     await inter.response.send_message(
-        "Accedi con il tuo account FACEIT per verificarti. Il link è personale e vale 15 minuti.",
+        "## 👇 Ultimo passo: tocca **Accedi con FACEIT**\n"
+        "Si apre la pagina di FACEIT: accedi, premi **Continua** e torna qui. Sei dentro in automatico.\n"
+        "-# Il pulsante è solo tuo e funziona per 15 minuti.",
         view=view, ephemeral=True)
 
 
