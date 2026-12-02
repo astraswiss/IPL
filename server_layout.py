@@ -64,7 +64,7 @@ Qui si fanno squadre, si gioca insieme e ogni mese c'è una classifica con premi
 
 **Per entrare**
 1. Leggi le <#{rules}>
-2. Vai in <#{verify}> e clicca **Entra nella community**
+2. Vai in <#{verify}>, clicca **Entra nella community** e accedi con FACEIT
 
 Dopo trovi tutto il resto: collegamento FACEIT, classifiche, scout e vocali. Buon game! 🎯"""
 
@@ -81,7 +81,9 @@ RULES = """# Regole di {name} 📜
 Entrando nella community accetti queste regole. 🤝"""
 
 VERIFY = """## Pronto a entrare?
-Cliccando il pulsante confermi di aver letto e accettato le <#{rules}>."""
+Clicca il pulsante e accedi con il tuo **account FACEIT**: così verifichiamo che sei tu, colleghiamo il tuo profilo e il tuo nome nel server diventa il tuo nick FACEIT.
+
+Entrando confermi di aver letto e accettato le <#{rules}>."""
 
 ROLES_TEXT = """## 🔔 Notifiche
 Scegli per cosa vuoi essere taggato. Clicca di nuovo per toglierla.

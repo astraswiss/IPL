@@ -61,3 +61,18 @@ Log: `cat ~/faceit-bot/update.log`
 
 - **SMURF?** badge (with the evidence under the card) only when *all* of these hold: at most 100 FACEIT matches, level 8+, 60%+ win rate, average K/D 1.30+, and K/D 1.40+ in this match. It's a suspicion, not proof.
 - **Ban watch**: every 6 hours the bot re-checks the opponents of the last 14 days of matches and announces anyone who got a *new* FACEIT ban after playing you.
+
+## Login with FACEIT (verified onboarding)
+
+When these are set in `.env`, the verify button, the Link FACEIT button and `/link` use the real FACEIT login: the member gets the Member role, their FACEIT account is linked (a verified login replaces anyone who had linked that account by nickname) and their server nickname becomes their FACEIT nickname.
+
+```
+FACEIT_CLIENT_ID=...
+FACEIT_CLIENT_SECRET=...
+PUBLIC_URL=https://your-public-address
+WEB_PORT=8080
+```
+
+1. Make the Pi reachable over HTTPS, e.g. Tailscale Funnel: `sudo tailscale funnel --bg 8080` → it prints `https://<pi-name>.<tailnet>.ts.net`, that's `PUBLIC_URL`.
+2. In FACEIT App Studio → your app → OAuth2: create the consent screen and a client, set the Redirect URL to `PUBLIC_URL/faceit/callback`, copy Client ID and Secret into `.env`.
+3. Restart the bot. Test: `curl PUBLIC_URL/health` should print `ok`.

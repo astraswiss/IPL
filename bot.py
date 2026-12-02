@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 from badges import badges_for
 from card import render_card, render_leaderboard, render_league
 from db import DB
+import oauth
 import scout
 import server_layout
 import smurf
@@ -233,6 +234,66 @@ async def do_link(guild_id: int, user_id: int, nickname: str) -> str:
     return msg
 
 
+async def send_login_link(inter: discord.Interaction):
+    """Ephemeral message with the personal 'Login with FACEIT' button."""
+    try:
+        url = await oauth.login_url(inter.guild_id, inter.user.id)
+    except Exception:
+        log.exception("could not build FACEIT login url")
+        await inter.response.send_message("FACEIT login is not reachable right now, try again later.", ephemeral=True)
+        return
+    view = discord.ui.View()
+    view.add_item(discord.ui.Button(label="Accedi con FACEIT", emoji="🔐", style=discord.ButtonStyle.link, url=url))
+    await inter.response.send_message(
+        "Accedi con il tuo account FACEIT per verificarti. Il link è personale e vale 15 minuti.",
+        view=view, ephemeral=True)
+
+
+async def on_faceit_verified(guild_id: int, user_id: int, player_id: str, nickname: str | None):
+    """Called by the web server after a successful FACEIT login."""
+    guild = client.get_guild(guild_id)
+    if guild is None:
+        return False, "Server non trovato."
+    try:
+        player = await faceit.player_by_id(player_id) or {}
+    except FaceitError:
+        player = {}
+    nickname = player.get("nickname") or nickname or "?"
+    cs2 = (player.get("games") or {}).get("cs2")
+    # The verified owner wins: if someone else had linked this FACEIT account, unlink them
+    owner = db.owner_of(guild_id, player_id)
+    if owner and owner != user_id:
+        db.unlink(guild_id, owner)
+        await refresh_member_level(guild_id, owner, None)
+    db.link(guild_id, user_id, player_id, nickname)
+    if db.last_seen(player_id) is None:
+        try:
+            recent = await faceit.recent_matches(player_id, limit=1)
+            if recent:
+                db.set_last_seen(player_id, recent[0]["match_id"])
+        except FaceitError:
+            pass
+    try:
+        member = guild.get_member(user_id) or await guild.fetch_member(user_id)
+    except discord.NotFound:
+        return False, "Non sei più nel server Discord."
+    member_role = _role(guild, "member") if any(r["key"] == "member" for r in server_layout.ROLES) else None
+    try:
+        if member_role and member_role not in member.roles:
+            await member.add_roles(member_role, reason="Verified with FACEIT")
+    except discord.HTTPException as ex:
+        log.warning("could not give member role: %s", ex)
+    try:
+        if member.nick != nickname and member.id != guild.owner_id:
+            await member.edit(nick=nickname[:32], reason="FACEIT nickname")
+    except discord.HTTPException as ex:
+        log.warning("could not set nickname for %s: %s", user_id, ex)
+    await refresh_member_level(guild_id, user_id, (cs2 or {}).get("skill_level"))
+    if not cs2:
+        return True, f"Ciao {nickname}! Verificato, ma il tuo account non ha ancora partite CS2 su FACEIT."
+    return True, f"Ciao {nickname}! Sei verificato. Torna su Discord: il server è tutto tuo. 🎯"
+
+
 class LinkModal(discord.ui.Modal, title="Link FACEIT"):
     nickname = discord.ui.TextInput(label="Your FACEIT nickname", max_length=40)
 
@@ -249,7 +310,10 @@ class LinkView(discord.ui.View):
     @discord.ui.button(label="Link FACEIT", style=discord.ButtonStyle.primary,
                        emoji="🔗", custom_id="faceitbot:link")
     async def link_button(self, inter: discord.Interaction, _button: discord.ui.Button):
-        await inter.response.send_modal(LinkModal())
+        if oauth.enabled():
+            await send_login_link(inter)
+        else:
+            await inter.response.send_modal(LinkModal())
 
 
 @tree.command(name="link", description="Link your FACEIT account")
@@ -258,6 +322,9 @@ async def link(inter: discord.Interaction, nickname: str, user: discord.Member |
     target = user or inter.user
     if target.id != inter.user.id and not inter.user.guild_permissions.manage_guild:
         await inter.response.send_message("Only admins can link other users.", ephemeral=True)
+        return
+    if oauth.enabled() and target.id == inter.user.id and not inter.user.guild_permissions.manage_guild:
+        await send_login_link(inter)
         return
     await inter.response.defer(ephemeral=True)
     msg = await do_link(inter.guild_id, target.id, nickname)
@@ -651,6 +718,9 @@ class VerifyView(discord.ui.View):
         if role in inter.user.roles:
             await inter.response.send_message("Sei già dentro! 👍", ephemeral=True)
             return
+        if oauth.enabled():
+            await send_login_link(inter)
+            return
         await inter.user.add_roles(role, reason="Accepted the rules")
         link = discord.utils.get(inter.guild.text_channels, name="collega-faceit")
         hint = f" Ora collega il tuo FACEIT in {link.mention}." if link else ""
@@ -867,6 +937,8 @@ async def before_ban_check():
 
 
 async def setup_hook():
+    if oauth.enabled():
+        await oauth.start(on_faceit_verified)
     client.add_view(LinkView())
     client.add_view(VerifyView())
     client.add_view(PingRolesView())
