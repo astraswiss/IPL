@@ -22,6 +22,7 @@ def _env(key: str, default: str = "") -> str:
 
 
 DISCOVERY = "https://api.faceit.com/auth/v1/openid_configuration"
+AUTHORIZE_URL = "https://accounts.faceit.com/accounts"
 STATE_TTL = 15 * 60
 
 # state -> {"guild_id", "user_id", "verifier", "expires"}
@@ -64,10 +65,12 @@ async def login_url(guild_id: int, user_id: int) -> str:
     scopes = cfg.get("scopes_supported") or []
     scope = " ".join(s for s in ("openid", "profile") if not scopes or s in scopes) or "openid"
     params = {
+        "redirect_popup": "true",
         "response_type": "code", "client_id": _env("FACEIT_CLIENT_ID"), "redirect_uri": redirect_uri(),
         "scope": scope, "state": state, "code_challenge": challenge, "code_challenge_method": "S256",
     }
-    return f"{cfg['authorization_endpoint']}?{urlencode(params)}"
+    # Same login page as NextAuth's working FACEIT provider: accounts.faceit.com/accounts
+    return f"{AUTHORIZE_URL}?{urlencode(params)}"
 
 
 async def _exchange(code: str, verifier: str) -> dict:
