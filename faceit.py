@@ -35,6 +35,14 @@ class Faceit:
     async def player_by_id(self, player_id: str) -> dict | None:
         return await self._get(f"/players/{player_id}")
 
+    async def lifetime_stats(self, player_id: str) -> dict:
+        data = await self._get(f"/players/{player_id}/stats/cs2")
+        return (data or {}).get("lifetime", {}) or {}
+
+    async def bans(self, player_id: str) -> list[dict]:
+        data = await self._get(f"/players/{player_id}/bans")
+        return (data or {}).get("items", []) or []
+
     async def recent_matches(self, player_id: str, limit: int = 5) -> list[dict]:
         data = await self._get(
             f"/players/{player_id}/history", {"game": "cs2", "offset": 0, "limit": limit}

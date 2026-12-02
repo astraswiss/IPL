@@ -51,3 +51,8 @@ Once the bot runs as a service, this checks GitHub every 2 minutes and restarts 
 ```
 
 Log: `cat ~/faceit-bot/update.log`
+
+## Smurfs and bans
+
+- **SMURF?** badge (with the evidence under the card) only when *all* of these hold: at most 100 FACEIT matches, level 8+, 60%+ win rate, average K/D 1.30+, and K/D 1.40+ in this match. It's a suspicion, not proof.
+- **Ban watch**: every 6 hours the bot re-checks the opponents of the last 14 days of matches and announces anyone who got a *new* FACEIT ban after playing you.

@@ -95,3 +95,35 @@ class DB:
 
     def level_roles_enabled(self, guild_id) -> bool:
         return guild_id in self.level_roles_guilds()
+
+    # --- ban watch: opponents to re-check for later bans ---
+    def _ensure_watch(self):
+        self.c.execute(
+            "CREATE TABLE IF NOT EXISTS ban_watch ("
+            "guild_id INTEGER, match_id TEXT, player_id TEXT, nickname TEXT, map TEXT, "
+            "played_at REAL, bans_at_match INTEGER, announced INTEGER DEFAULT 0, "
+            "PRIMARY KEY (guild_id, match_id, player_id))"
+        )
+
+    def watch_opponent(self, guild_id, match_id, player_id, nickname, map_name, played_at, bans_now):
+        self._ensure_watch()
+        self.c.execute(
+            "INSERT OR IGNORE INTO ban_watch VALUES (?,?,?,?,?,?,?,0)",
+            (guild_id, match_id, player_id, nickname, map_name, played_at, bans_now),
+        )
+        self.c.commit()
+
+    def watched(self, since: float) -> list[tuple]:
+        self._ensure_watch()
+        return self.c.execute(
+            "SELECT guild_id, match_id, player_id, nickname, map, played_at, bans_at_match "
+            "FROM ban_watch WHERE announced=0 AND played_at>=?", (since,)
+        ).fetchall()
+
+    def mark_announced(self, guild_id, match_id, player_id):
+        self._ensure_watch()
+        self.c.execute(
+            "UPDATE ban_watch SET announced=1 WHERE guild_id=? AND match_id=? AND player_id=?",
+            (guild_id, match_id, player_id),
+        )
+        self.c.commit()

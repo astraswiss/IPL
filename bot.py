@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 from badges import badges_for
 from card import render_card
 from db import DB
+import smurf
 from roles import apply_level, ensure_roles, role_name
 from faceit import Faceit, FaceitError, parse_stats
 load_dotenv()
@@ -59,6 +60,15 @@ async def build_report(guild_id: int, match_id: str):
     for pid, p in m["players"].items():
         p["badges"] = badges_for(p, everyone)
         p["linked"] = pid in linked
+        p["player_id"] = pid
+    # Strict smurf check on everyone who isn't a server member
+    others = [p for p in everyone if not p["linked"]]
+    results = await asyncio.gather(*(smurf.check(faceit, p["player_id"], p["kd"]) for p in others))
+    smurfs = []
+    for p, ev in zip(others, results):
+        if ev:
+            p["badges"] = [("SMURF?", (255, 64, 129))] + p["badges"]
+            smurfs.append((p, ev))
     # Our team first. If linked players are on both teams, use the first one's side.
     our_team = ours[0]["team_id"]
     team_ids = [our_team] + [t for t in m["teams"] if t != our_team]
@@ -76,8 +86,17 @@ async def build_report(guild_id: int, match_id: str):
         label="Match room", style=discord.ButtonStyle.link,
         url=f"https://www.faceit.com/en/cs2/room/{match_id}",
     ))
+    content = " ".join(f"<@{p['user_id']}>" for p in ours)
+    for p, ev in smurfs:
+        content += (
+            f"\n🕵️ **Probable smurf: {p['nickname']}** — {ev['matches']} FACEIT matches, "
+            f"level {ev['level']}, {ev['winrate']:.0f}% wins, avg K/D {ev['avg_kd']:.2f} "
+            f"(this match {ev['match_kd']:.2f}) · <https://www.faceit.com/en/players/{p['nickname']}>"
+        )
+    opponents = [p for p in everyone if p["team_id"] != our_team]
     return {
-        "content": " ".join(f"<@{p['user_id']}>" for p in ours),
+        "meta": {"map": m["map"], "opponents": [(p["player_id"], p["nickname"]) for p in opponents]},
+        "content": content,
         "file": discord.File(png, filename=f"match-{match_id}.png"),
         "view": view,
     }
@@ -110,7 +129,9 @@ async def process_pending():
             continue
         pending.pop(key, None)
         if report and db.mark_posted(guild_id, match_id):
+            meta = report.pop("meta", {})
             await channel.send(**report)
+            asyncio.create_task(watch_opponents(guild_id, match_id, meta))
 
 
 @tasks.loop(seconds=POLL_SECONDS)
@@ -270,6 +291,7 @@ async def last(inter: discord.Interaction):
         return
     report = await build_report(inter.guild_id, recent[0]["match_id"])
     if report and report != WAIT:
+        report.pop("meta", None)
         await inter.followup.send(**report)
     else:
         await inter.followup.send("Stats not available yet.")
@@ -369,6 +391,59 @@ async def levelroles(inter: discord.Interaction, enabled: bool):
     )
 
 
+async def watch_opponents(guild_id: int, match_id: str, meta: dict):
+    """Remember this match's opponents (and how many bans they have now) to spot later bans."""
+    now = time.time()
+    for pid, nick in meta.get("opponents", []):
+        try:
+            bans_now = len(await faceit.bans(pid))
+        except FaceitError as ex:
+            log.warning("bans lookup failed %s: %s", pid, ex)
+            continue
+        db.watch_opponent(guild_id, match_id, pid, nick, meta.get("map", "?"), now, bans_now)
+        await asyncio.sleep(0.3)
+
+
+BAN_WATCH_DAYS = 14
+_ban_keys_logged = False
+
+
+@tasks.loop(hours=6)
+async def ban_check():
+    global _ban_keys_logged
+    since = time.time() - BAN_WATCH_DAYS * 86400
+    for guild_id, match_id, pid, nick, map_name, played_at, bans_then in db.watched(since):
+        try:
+            bans = await faceit.bans(pid)
+        except FaceitError as ex:
+            log.warning("ban check failed %s: %s", pid, ex)
+            continue
+        await asyncio.sleep(0.3)
+        if len(bans) <= bans_then:
+            continue
+        newest = bans[0]
+        if not _ban_keys_logged:
+            log.info("BAN-CHECK ban fields: %s", sorted(newest.keys()))
+            _ban_keys_logged = True
+        reason = newest.get("reason") or newest.get("type") or "unknown reason"
+        channel_id = db.channel(guild_id)
+        channel = client.get_channel(channel_id) if channel_id else None
+        db.mark_announced(guild_id, match_id, pid)
+        if channel is None:
+            continue
+        day = time.strftime("%d %b", time.localtime(played_at))
+        await channel.send(
+            f"⚠️ **{nick}**, who you played against on **{map_name}** ({day}), "
+            f"has been **banned on FACEIT** — reason: *{reason}*.\n"
+            f"<https://www.faceit.com/en/cs2/room/{match_id}>"
+        )
+
+
+@ban_check.before_loop
+async def before_ban_check():
+    await client.wait_until_ready()
+
+
 async def setup_hook():
     client.add_view(LinkView())
 
@@ -383,6 +458,8 @@ async def on_ready():
         poll.start()
     if not level_sync.is_running():
         level_sync.start()
+    if not ban_check.is_running():
+        ban_check.start()
     log.info("Online as %s in %d servers", client.user, len(client.guilds))
 
 
