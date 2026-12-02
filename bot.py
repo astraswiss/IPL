@@ -18,7 +18,7 @@ from discord.ext import tasks
 from dotenv import load_dotenv
 
 from badges import badges_for
-from card import render_card, render_leaderboard
+from card import render_card, render_leaderboard, render_league
 from db import DB
 import scout
 import smurf
@@ -43,6 +43,7 @@ tree = app_commands.CommandTree(client)
 
 
 WAIT = "wait"  # stats not ready yet
+LEAGUE_WIN, LEAGUE_LOSS = 15, 9
 
 
 async def build_report(guild_id: int, match_id: str):
@@ -94,9 +95,20 @@ async def build_report(guild_id: int, match_id: str):
             f"level {ev['level']}, {ev['winrate']:.0f}% wins, avg K/D {ev['avg_kd']:.2f} "
             f"(this match {ev['match_kd']:.2f}) · <https://www.faceit.com/en/players/{p['nickname']}>"
         )
+    # Full stacks: a team made only of server members earns league points
+    stacks = []
+    for tid in m["teams"]:
+        team_players = [p for p in everyone if p["team_id"] == tid]
+        if len(team_players) >= 5 and all(p["linked"] for p in team_players):
+            won_t = team_players[0]["won"]
+            stacks.append({"key": f"{match_id}:{tid}", "won": won_t,
+                           "user_ids": [linked[p["player_id"]] for p in team_players]})
+            pts = LEAGUE_WIN if won_t else LEAGUE_LOSS
+            content += f"\n🏅 **Full stack!** +{pts} league points each"
     opponents = [p for p in everyone if p["team_id"] != our_team]
     return {
-        "meta": {"map": m["map"], "opponents": [(p["player_id"], p["nickname"]) for p in opponents]},
+        "meta": {"map": m["map"], "opponents": [(p["player_id"], p["nickname"]) for p in opponents],
+                 "stacks": stacks},
         "content": content,
         "file": discord.File(png, filename=f"match-{match_id}.png"),
         "view": view,
@@ -131,6 +143,10 @@ async def process_pending():
         pending.pop(key, None)
         if report and db.mark_posted(guild_id, match_id):
             meta = report.pop("meta", {})
+            month = time.strftime("%Y-%m")
+            for st in meta.get("stacks", []):
+                db.league_award(guild_id, st["key"], month, st["user_ids"], st["won"],
+                                LEAGUE_WIN if st["won"] else LEAGUE_LOSS)
             await channel.send(**report)
             asyncio.create_task(watch_opponents(guild_id, match_id, meta))
             asyncio.create_task(_safe_leaderboard(guild_id))
@@ -509,6 +525,56 @@ async def scout_cmd(inter: discord.Interaction, room: str):
     await inter.followup.send(embed=e)
 
 
+def league_rows(guild: discord.Guild, month: str) -> list[dict]:
+    names = {uid: nick for uid, _, nick in db.guild_links(guild.id)}
+    rows = []
+    for uid, pts, w, l in db.league_table(guild.id, month):
+        member = guild.get_member(uid)
+        rows.append({"nickname": names.get(uid) or (member.display_name if member else "unknown"),
+                     "points": pts, "wins": w, "losses": l, "user_id": uid})
+    return rows
+
+
+def month_label(month: str) -> str:
+    return time.strftime("%B %Y", time.strptime(month, "%Y-%m"))
+
+
+@tree.command(name="league", description="Monthly full-stack league: +15 per win, +9 per loss")
+async def league(inter: discord.Interaction):
+    await inter.response.defer()
+    month = time.strftime("%Y-%m")
+    png = render_league(inter.guild.name, month_label(month), league_rows(inter.guild, month))
+    await inter.followup.send(file=discord.File(png, filename="league.png"))
+
+
+@tasks.loop(hours=1)
+async def league_month_end():
+    """On the first hours of a new month, announce last month's winner once per server."""
+    first_of_month = time.strftime("%Y-%m-01")
+    prev = time.strftime("%Y-%m", time.localtime(time.mktime(time.strptime(first_of_month, "%Y-%m-%d")) - 86400))
+    for guild_id in db.league_guilds(prev):
+        guild = client.get_guild(guild_id)
+        channel_id = db.channel(guild_id)
+        channel = client.get_channel(channel_id) if channel_id else None
+        if guild is None or channel is None or not db.league_mark_announced(guild_id, prev):
+            continue
+        rows = league_rows(guild, prev)
+        png = render_league(guild.name, month_label(prev), rows)
+        text = f"🏆 **Stack League — {month_label(prev)} is over!**"
+        if rows:
+            text += f"\nWinner: <@{rows[0]['user_id']}> with **{rows[0]['points']} points**"
+            if len(rows) > 1:
+                text += f" · 2nd <@{rows[1]['user_id']}> ({rows[1]['points']})"
+            if len(rows) > 2:
+                text += f" · 3rd <@{rows[2]['user_id']}> ({rows[2]['points']})"
+        await channel.send(text, file=discord.File(png, filename="league-final.png"))
+
+
+@league_month_end.before_loop
+async def before_league_month_end():
+    await client.wait_until_ready()
+
+
 async def watch_opponents(guild_id: int, match_id: str, meta: dict):
     """Remember this match's opponents (and how many bans they have now) to spot later bans."""
     now = time.time()
@@ -578,6 +644,8 @@ async def on_ready():
         level_sync.start()
     if not ban_check.is_running():
         ban_check.start()
+    if not league_month_end.is_running():
+        league_month_end.start()
     log.info("Online as %s in %d servers", client.user, len(client.guilds))
 
 

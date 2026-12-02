@@ -148,3 +148,49 @@ class DB:
         return self.c.execute(
             "SELECT channel_id, message_id FROM leaderboards WHERE guild_id=?", (guild_id,)
         ).fetchone()
+
+    # --- monthly full-stack league ---
+    def _ensure_league(self):
+        self.c.executescript(
+            "CREATE TABLE IF NOT EXISTS league (guild_id INTEGER, month TEXT, user_id INTEGER, "
+            "points INTEGER DEFAULT 0, wins INTEGER DEFAULT 0, losses INTEGER DEFAULT 0, "
+            "PRIMARY KEY (guild_id, month, user_id));"
+            "CREATE TABLE IF NOT EXISTS league_matches (guild_id INTEGER, match_id TEXT, "
+            "PRIMARY KEY (guild_id, match_id));"
+            "CREATE TABLE IF NOT EXISTS league_announced (guild_id INTEGER, month TEXT, "
+            "PRIMARY KEY (guild_id, month));"
+        )
+
+    def league_award(self, guild_id, match_id, month, user_ids, won: bool, points: int) -> bool:
+        """Give points to a full stack once per match. Returns False if already counted."""
+        self._ensure_league()
+        cur = self.c.execute("INSERT OR IGNORE INTO league_matches VALUES (?,?)", (guild_id, match_id))
+        if cur.rowcount == 0:
+            return False
+        for uid in user_ids:
+            self.c.execute("INSERT OR IGNORE INTO league (guild_id, month, user_id) VALUES (?,?,?)",
+                           (guild_id, month, uid))
+            self.c.execute(
+                "UPDATE league SET points=points+?, wins=wins+?, losses=losses+? "
+                "WHERE guild_id=? AND month=? AND user_id=?",
+                (points, int(won), int(not won), guild_id, month, uid),
+            )
+        self.c.commit()
+        return True
+
+    def league_table(self, guild_id, month) -> list[tuple]:
+        self._ensure_league()
+        return self.c.execute(
+            "SELECT user_id, points, wins, losses FROM league WHERE guild_id=? AND month=? "
+            "ORDER BY points DESC, wins DESC", (guild_id, month)
+        ).fetchall()
+
+    def league_guilds(self, month) -> list[int]:
+        self._ensure_league()
+        return [r[0] for r in self.c.execute("SELECT DISTINCT guild_id FROM league WHERE month=?", (month,))]
+
+    def league_mark_announced(self, guild_id, month) -> bool:
+        self._ensure_league()
+        cur = self.c.execute("INSERT OR IGNORE INTO league_announced VALUES (?,?)", (guild_id, month))
+        self.c.commit()
+        return cur.rowcount > 0
