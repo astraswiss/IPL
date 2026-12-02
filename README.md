@@ -32,6 +32,7 @@ cd ~/faceit-bot && git pull && sudo systemctl restart faceit-bot
 
 ## Discord commands
 
+- `/setupserver` (admin): builds a ready Italian CS2 community: info, FACEIT, community and voice channels, welcome + rules, link button, match reports channel, self-updating leaderboards and level roles. Safe to run again: it only creates what is missing.
 - `/channel` (admin): run it in the channel where reports should go
 - `/setup` (admin): posts the message with the "Link FACEIT" button
 - `/link nickname` or the button: everyone links their own account (admins: `/link nickname @user`)
