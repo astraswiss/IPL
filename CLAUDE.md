@@ -1,0 +1,47 @@
+# IPL bot: istruzioni per Claude Code
+
+Bot Discord della community **IPL – Italian Pro League** (CS2 su FACEIT). Gira su un Raspberry Pi 5 come servizio systemd `faceit-bot`, in `~/faceit-bot`, con Python 3 e un venv in `.venv`.
+
+## Regole del progetto (non negoziabili)
+
+- **Tutto ciò che vede l'utente è in italiano**: messaggi, comandi, descrizioni, immagini, pagine web. Il codice e i commenti restano in inglese. Gergo di CS ammesso (ACE, ENTRY, K/D…).
+- **Un account FACEIT si collega solo con il login ufficiale FACEIT (OAuth2 + PKCE)**, mai scrivendo un nickname. Non reintrodurre `/link nickname` o simili.
+- **League**: ogni partita di un membro verificato vale +15 se vinta, −9 se persa. Classifica mensile, reset il 1° del mese, vincitori annunciati in #premi.
+- **Mai committare** `.env`, `bot.db`, `backups/` o qualsiasi token/chiave. Non stampare i segreti nei log o in chat.
+- Niente funzioni aggiunte di testa propria: il proprietario decide. Quando una modifica tocca la league, i punti o la verifica, spiega l'effetto prima di farla.
+
+## Struttura
+
+| File | Cosa fa |
+|---|---|
+| `bot.py` | Client Discord, comandi slash, loop periodici (partite, classifiche, ruoli, ban, fine mese, backup), `/setupserver` |
+| `faceit.py` | Client API FACEIT Data v4 (limite 8 richieste/s, retry su 429/5xx) e `parse_stats` |
+| `oauth.py` | Login FACEIT + piccolo server web aiohttp (`/faceit/callback`, `/health`) |
+| `db.py` | SQLite: link utenti, partite pubblicate, league, classifiche, ban watch, backup |
+| `card.py` | Immagini PNG: referto partita, classifica elo, league (font Inter in `fonts/`) |
+| `badges.py`, `smurf.py`, `scout.py`, `roles.py` | Badge, controllo smurf severo, `/scout`, ruoli "FACEIT Livello X" |
+| `server_layout.py` | Ruoli, canali, permessi e testi italiani creati da `/setupserver` |
+| `configura.py` | Chiede e salva nel `.env` i valori del login FACEIT |
+| `update.sh` | Aggiornamento automatico da GitHub (cron ogni 2 minuti) |
+
+Comandi Discord: `/collega`, `/scollega`, `/ultima`, `/scout`, `/league`, `/punti` (staff), `/setupserver` (admin: **cancella tutti i canali** e ricostruisce il server).
+
+## Come lavorare
+
+1. Prima di ogni modifica: `git pull`.
+2. Dopo la modifica: `bash tests/run_all.sh`. I test usano dati finti, senza rete né token veri. Ogni file deve risultare `OK`. Se aggiungi una funzione, aggiungi anche uno scenario in `tests/`.
+3. Prova sul bot vero: `sudo systemctl restart faceit-bot` e guarda il log con `journalctl -u faceit-bot -n 50 --no-pager`.
+4. Solo se funziona: commit con un messaggio chiaro e `git push`. Il cron `update.sh` applica le modifiche entro 2 minuti; se lavori direttamente sul Pi, riavvia tu il servizio.
+5. Se qualcosa si rompe in produzione: `git log --oneline -5`, poi `git revert <commit>` e push. Non usare `git reset --hard` su commit già pubblicati.
+
+## Configurazione (`.env`, mai nel repo)
+
+`DISCORD_TOKEN`, `FACEIT_API_KEY`, `POLL_SECONDS` (120), `FACEIT_CLIENT_ID`, `FACEIT_CLIENT_SECRET`, `PUBLIC_URL` (`https://pi.tailc904d0.ts.net`, Tailscale Funnel sulla porta 8080), `WEB_PORT` (8080), `MEMBERS_INTENT` (1 solo se "Server Members Intent" è attivo nel Developer Portal, altrimenti il bot non si collega).
+
+Redirect URI registrata su FACEIT App Studio: `https://pi.tailc904d0.ts.net/faceit/callback`. Scope abilitato: solo `openid`.
+
+## Cose da sapere
+
+- Il Data API pubblico di FACEIT **non restituisce il FACEIT Rating** né le foto profilo in modo affidabile: sono stati provati e tolti di proposito.
+- Il controllo "partita in corso" non è disponibile senza webhook: nel log restano le righe `LIVE-TEST` per verificarlo in futuro.
+- Il database è `bot.db`; i backup giornalieri sono in `backups/` (ultimi 14 giorni).
