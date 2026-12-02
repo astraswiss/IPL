@@ -61,12 +61,12 @@ Da quel momento le tue partite contano da sole: classifica in <#{league}>, premi
 
 RULES = """# Regole di {name} 📜
 
-**1. Rispetto.** Il trash talk in partita ci sta; insulti personali, razzismo e discriminazioni no.
-**2. Niente cheat, boosting o account altrui.** Ban immediato e definitivo.
-**3. Un solo account FACEIT a testa**, il tuo, verificato con il login.
-**4. Niente spam, pubblicità o link sospetti.**
-**5. Niente contenuti NSFW.**
-**6. Lo staff ha l'ultima parola.** Per qualsiasi problema scrivi a un membro dello 🛡️ Staff.
+1️⃣ **Rispetto** — il trash talk in partita ci sta; insulti personali, razzismo e discriminazioni no.
+2️⃣ **Niente cheat, boosting o account altrui** — ban immediato e definitivo.
+3️⃣ **Un solo account FACEIT a testa** — il tuo, verificato con il login.
+4️⃣ **Niente spam, pubblicità o link sospetti**
+5️⃣ **Niente contenuti NSFW**
+6️⃣ **Lo staff ha l'ultima parola** — per qualsiasi problema scrivi a un membro dello 🛡️ Staff.
 
 Verificandoti accetti queste regole. 🤝"""
 
