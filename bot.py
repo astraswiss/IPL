@@ -405,8 +405,7 @@ async def update_leaderboard(guild: discord.Guild, cache: dict | None = None):
         await msg.edit(content=None, attachments=[discord.File(png, filename="leaderboard.png")])
     except discord.NotFound:
         log.info("leaderboard message gone in %s, disabling", guild.id)
-        db.c.execute("DELETE FROM leaderboards WHERE guild_id=?", (guild.id,))
-        db.c.commit()
+        db.drop_leaderboard(guild.id)
 
 
 @tasks.loop(minutes=10)
@@ -723,16 +722,174 @@ async def setupserver(inter: discord.Interaction, nome: str | None = None):
         view=ConfirmRebuild(inter.user.id, nome or inter.guild.name), ephemeral=True)
 
 
+def _layout_channels():
+    """[(category, name, profile, topic, kind)] from server_layout.LAYOUT."""
+    out = []
+    for cat_name, channels in server_layout.LAYOUT:
+        for entry in channels:
+            name, profile, topic = entry[0], entry[1], entry[2]
+            kind = entry[3] if len(entry) > 3 else "text"
+            out.append((cat_name, name, profile, topic, kind))
+    return out
+
+
+def _slug(name: str, kind: str) -> str:
+    return name.lower().replace(" ", "-") if kind == "text" else name
+
+
+def _same_overwrites(chan, wanted: dict) -> bool:
+    have = {k.id: v.pair() for k, v in chan.overwrites.items()}
+    want = {k.id: v.pair() for k, v in wanted.items()}
+    return have == want
+
+
+async def sync_server(guild: discord.Guild, founder: discord.Member | None = None,
+                      name: str | None = None) -> dict:
+    """Make the server match server_layout: create what's missing, fix what differs, delete nothing."""
+    name = name or db.managed_name(guild.id) or guild.name
+    db.set_managed(guild.id, name)
+    report = {"created": [], "fixed": [], "extra": []}
+
+    # Roles
+    roles = {}
+    for spec in server_layout.ROLES:
+        perms = discord.Permissions(**{p: True for p in spec["perms"]})
+        role = discord.utils.get(guild.roles, name=spec["name"])
+        if role is None:
+            role = await guild.create_role(
+                name=spec["name"], colour=discord.Colour(spec["color"]), hoist=spec["hoist"],
+                permissions=perms, mentionable=spec.get("mentionable", False), reason="sync layout")
+            report["created"].append(f"@{spec['name']}")
+        elif role.permissions != perms or role.hoist != spec["hoist"] or role.colour.value != spec["color"]:
+            await role.edit(permissions=perms, hoist=spec["hoist"], colour=discord.Colour(spec["color"]),
+                            reason="sync layout")
+            report["fixed"].append(f"@{spec['name']}")
+        roles[spec["key"]] = role
+    if any(r.startswith("@") for r in report["created"]):
+        try:
+            top = guild.me.top_role.position
+            order = {roles[s["key"]]: max(top - 1 - i, 1) for i, s in enumerate(server_layout.ROLES)}
+            await guild.edit_role_positions(positions=order, reason="sync layout")
+        except discord.HTTPException as ex:
+            log.warning("role reorder failed: %s", ex)
+    if founder is not None:
+        try:
+            await founder.add_roles(roles["founder"], roles["member"], reason="setup")
+        except discord.HTTPException:
+            pass
+
+    # Categories and channels
+    ch, fresh = {}, set()
+    for cat_index, (cat_name, _) in enumerate(server_layout.LAYOUT):
+        category = discord.utils.get(guild.categories, name=cat_name)
+        if category is None:
+            category = await guild.create_category(cat_name, position=cat_index, reason="sync layout")
+            report["created"].append(cat_name)
+        ch[("cat", cat_name)] = category
+    for pos, (cat_name, cname, profile, topic, kind) in enumerate(_layout_channels()):
+        category = ch[("cat", cat_name)]
+        wanted = _overwrites(guild, profile, roles)
+        pool = guild.voice_channels if kind == "voice" else guild.text_channels
+        chan = discord.utils.get(pool, name=_slug(cname, kind))
+        if chan is None:
+            if kind == "voice":
+                chan = await guild.create_voice_channel(cname, category=category, overwrites=wanted,
+                                                        user_limit=0, reason="sync layout")
+            else:
+                chan = await guild.create_text_channel(cname, category=category, topic=topic,
+                                                       overwrites=wanted, reason="sync layout")
+            report["created"].append(("#" if kind == "text" else "🔊 ") + cname)
+            fresh.add(cname)
+        else:
+            changes = {}
+            if chan.category_id != category.id:
+                changes["category"] = category
+            if not _same_overwrites(chan, wanted):
+                changes["overwrites"] = wanted
+            if kind == "text" and topic and chan.topic != topic:
+                changes["topic"] = topic
+            if changes:
+                await chan.edit(**changes, reason="sync layout")
+                report["fixed"].append(("#" if kind == "text" else "🔊 ") + cname)
+        ch[cname] = chan
+
+    known = {_slug(c[1], c[4]) for c in _layout_channels()} | {c[0] for c in server_layout.LAYOUT}
+    report["extra"] = [c.name for c in guild.channels if c.name not in known]
+
+    # First messages in newly created channels
+    def cid(n):
+        return ch[n].id if n in ch else 0
+    fmt = dict(name=name, rules=cid("regole"), verify=cid("verifica"), league=cid("league"), prizes=cid("premi"))
+    for cname, text in server_layout.CONTENT.items():
+        if cname in fresh:
+            view = VerifyView() if cname == "verifica" else None
+            await ch[cname].send(text.format(**fmt), **({"view": view} if view else {}))
+
+    # Features wired to the layout channels
+    if "partite" in ch:
+        db.set_channel(guild.id, ch["partite"].id)
+    lb = db.league_board(guild.id)
+    if "league" in ch and (not lb or client.get_channel(lb[0]) is None or "league" in fresh):
+        msg = await ch["league"].send("Preparo la classifica della league…")
+        db.set_league_board(guild.id, ch["league"].id, msg.id)
+        await update_league_board(guild)
+    eb = db.leaderboard(guild.id)
+    if "classifica-elo" in ch and (not eb or client.get_channel(eb[0]) is None or "classifica-elo" in fresh):
+        msg = await ch["classifica-elo"].send("Preparo la classifica elo…")
+        db.set_leaderboard(guild.id, ch["classifica-elo"].id, msg.id)
+        await update_leaderboard(guild)
+    db.set_level_roles(guild.id, True)
+    report["channels"] = ch
+    return report
+
+
+def _report_text(report: dict) -> str:
+    lines = []
+    if report["created"]:
+        lines.append("🆕 **Creati:** " + ", ".join(report["created"]))
+    if report["fixed"]:
+        lines.append("🔧 **Sistemati:** " + ", ".join(report["fixed"]))
+    if report["extra"]:
+        lines.append("ℹ️ **Nel server ma non nel layout** (non li tocco): " + ", ".join(report["extra"]))
+    return "\n".join(lines) or "Tutto già in ordine, nessuna modifica."
+
+
+@tree.command(name="sincronizza", description="Crea le stanze e i ruoli mancanti dal layout, senza cancellare niente")
+@app_commands.default_permissions(administrator=True)
+async def sincronizza(inter: discord.Interaction):
+    await inter.response.defer(ephemeral=True)
+    try:
+        report = await sync_server(inter.guild)
+    except discord.Forbidden:
+        await inter.followup.send("Mi servono **Amministratore** e il mio ruolo **in cima** alla lista.", ephemeral=True)
+        return
+    await inter.followup.send(_report_text(report)[:1900], ephemeral=True)
+
+
+async def sync_all_managed():
+    """At startup: bring every managed server in line with the layout; tell the staff what changed."""
+    for guild_id, _ in db.managed():
+        guild = client.get_guild(guild_id)
+        if guild is None:
+            continue
+        try:
+            report = await sync_server(guild)
+        except Exception:
+            log.exception("layout sync failed in %s", guild_id)
+            continue
+        if report["created"] or report["fixed"]:
+            staff = report["channels"].get("staff-chat")
+            if staff:
+                await staff.send("🔄 **Layout aggiornato dopo il riavvio**\n" + _report_text(report)[:1800])
+
+
 async def rebuild_server(guild: discord.Guild, founder: discord.Member, name: str) -> str:
-    """Wipe channels and setup roles, then build the whole server. Returns a summary for the founder."""
-    # 1. Wipe every channel and category
+    """Wipe channels and our roles, then build everything again from the layout."""
     for chan in list(guild.channels):
         try:
             await chan.delete(reason="setupserver: rebuild")
         except discord.HTTPException as ex:
             log.warning("could not delete %s: %s", chan, ex)
-
-    # 2. Recreate our roles (old ones from previous setups are removed)
     spec_names = {s["name"] for s in server_layout.ROLES} | set(server_layout.OLD_ROLES)
     for role in list(guild.roles):
         if role.name in spec_names:
@@ -740,69 +897,31 @@ async def rebuild_server(guild: discord.Guild, founder: discord.Member, name: st
                 await role.delete(reason="setupserver: rebuild")
             except discord.HTTPException as ex:
                 log.warning("could not delete role %s: %s", role, ex)
-    roles = {}
-    for spec in server_layout.ROLES:
-        roles[spec["key"]] = await guild.create_role(
-            name=spec["name"], colour=discord.Colour(spec["color"]), hoist=spec["hoist"],
-            permissions=discord.Permissions(**{p: True for p in spec["perms"]}), reason="setupserver")
-    try:
-        top = guild.me.top_role.position
-        order = {roles[s["key"]]: max(top - 1 - i, 1) for i, s in enumerate(server_layout.ROLES)}
-        await guild.edit_role_positions(positions=order, reason="setupserver")
-    except discord.HTTPException as ex:
-        log.warning("role reorder failed: %s", ex)
-    try:
-        await founder.add_roles(roles["founder"], roles["member"], reason="setupserver")
-    except discord.HTTPException:
-        pass
-    # Linked members keep their access: give them the Member role back
+    db.drop_leaderboard(guild.id)
+    db.drop_league_board(guild.id)
+    report = await sync_server(guild, founder, name)
+    member_role = _role(guild, "member")
     for user_id, _, _ in db.guild_links(guild.id):
         member = guild.get_member(user_id)
-        if member and roles["member"] not in member.roles:
+        if member and member_role and member_role not in member.roles:
             try:
-                await member.add_roles(roles["member"], reason="setupserver: already verified")
+                await member.add_roles(member_role, reason="setupserver: already verified")
             except discord.HTTPException:
                 pass
-
-    # 3. Categories and channels with permissions
-    ch = {}
-    for cat_name, channels in server_layout.LAYOUT:
-        category = await guild.create_category(cat_name, reason="setupserver")
-        for cname, profile, topic in channels:
-            ch[cname] = await guild.create_text_channel(
-                cname, category=category, topic=topic, overwrites=_overwrites(guild, profile, roles),
-                reason="setupserver")
-
-    # 4. Content
-    fmt = dict(name=name, rules=ch["regole"].id, verify=ch["verifica"].id,
-               league=ch["league"].id, prizes=ch["premi"].id)
-    await ch["benvenuto"].send(server_layout.WELCOME.format(**fmt))
-    await ch["regole"].send(server_layout.RULES.format(**fmt))
-    await ch["verifica"].send(server_layout.VERIFY.format(**fmt), view=VerifyView())
-    await ch["premi"].send(server_layout.PRIZES.format(**fmt))
-
-    # 5. Features wired to the new channels
-    db.set_channel(guild.id, ch["partite"].id)
-    msg = await ch["league"].send("Preparo la classifica della league…")
-    db.set_league_board(guild.id, ch["league"].id, msg.id)
-    await update_league_board(guild)
-    msg = await ch["classifica-elo"].send("Preparo la classifica elo…")
-    db.set_leaderboard(guild.id, ch["classifica-elo"].id, msg.id)
-    await update_leaderboard(guild)
-    db.set_level_roles(guild.id, True)
     try:
         await sync_guild_levels(guild)
         roles_note = "🎨 Ruoli dei livelli FACEIT attivi."
     except discord.Forbidden:
         roles_note = "⚠️ Sposta il mio ruolo **in cima** alla lista ruoli, poi rilancia /setupserver."
-
     login_note = ("🔐 Verifica con FACEIT attiva." if oauth.enabled() else
-                  "⚠️ La verifica con FACEIT **non è ancora configurata**: finché non lo è, nessuno può entrare. "
-                  "Servono FACEIT_CLIENT_ID e PUBLIC_URL nel file .env (FACEIT_CLIENT_SECRET solo se FACEIT te lo dà).")
+                  "⚠️ La verifica con FACEIT **non è ancora configurata**: finché non lo è, nessuno può entrare.")
+    names = [c[1] for c in _layout_channels()]
     summary = (f"✅ **{guild.name} è pronto!**\n"
-               f"Canali: {', '.join('#' + c for c in ch)}\n{roles_note}\n{login_note}\n"
+               f"Canali: {', '.join('#' + c for c in names)}\n{roles_note}\n{login_note}\n"
                f"Chi entra vede solo benvenuto, regole e verifica finché non si verifica con FACEIT.")
-    await ch["staff-chat"].send(summary)
+    staff = report["channels"].get("staff-chat")
+    if staff:
+        await staff.send(summary)
     return summary
 
 
@@ -883,6 +1002,7 @@ async def on_ready():
     if not daily_backup.is_running():
         daily_backup.start()
     log.info("Online as %s in %d servers", client.user, len(client.guilds))
+    await sync_all_managed()
 
 
 if __name__ == "__main__":

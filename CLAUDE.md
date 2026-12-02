@@ -20,11 +20,22 @@ Bot Discord della community **IPL – Italian Pro League** (CS2 su FACEIT). Gira
 | `db.py` | SQLite: link utenti, partite pubblicate, league, classifiche, ban watch, backup |
 | `card.py` | Immagini PNG: referto partita, classifica elo, league (font Inter in `fonts/`) |
 | `badges.py`, `smurf.py`, `scout.py`, `roles.py` | Badge, controllo smurf severo, `/scout`, ruoli "FACEIT Livello X" |
-| `server_layout.py` | Ruoli, canali, permessi e testi italiani creati da `/setupserver` |
+| `server_layout.py` | **Il layout del server**: ruoli, categorie, canali, permessi, testi iniziali. Il bot lo sincronizza da solo |
 | `configura.py` | Chiede e salva nel `.env` i valori del login FACEIT |
 | `update.sh` | Aggiornamento automatico da GitHub (cron ogni 2 minuti) |
 
-Comandi Discord: `/collega`, `/scollega`, `/ultima`, `/scout`, `/league`, `/punti` (staff), `/setupserver` (admin: **cancella tutti i canali** e ricostruisce il server).
+Comandi Discord: `/collega`, `/scollega`, `/ultima`, `/scout`, `/league`, `/punti` (staff), `/sincronizza` (admin: applica il layout senza cancellare), `/setupserver` (admin: **cancella tutti i canali** e ricostruisce il server).
+
+## Aggiungere stanze o ruoli
+
+Non crearli a mano su Discord: aggiungili in `server_layout.py`.
+- Stanza di testo: una riga in `LAYOUT`, es. `("eventi", "members_ro", "Tornei e serate")`.
+- Stanza vocale: `("Lobby", "members", None, "voice")`.
+- Primo messaggio della stanza: una voce in `CONTENT` (`{name}`, `{rules}`, `{verify}`, `{league}`, `{prizes}` vengono sostituiti).
+- Ruolo: una voce in `ROLES`.
+- Profili di permesso: `public_ro`, `verify`, `members_ro` (scrive solo staff), `bot_ro` (scrive solo il bot), `members`, `staff`. Se ne serve uno nuovo, aggiungilo in `_overwrites()` in `bot.py`.
+
+Dopo il push, al riavvio il bot crea ciò che manca, sistema permessi/descrizioni e scrive in #staff-chat cosa ha fatto. **La sincronizzazione non cancella mai niente**: per togliere una stanza, toglila dal layout e cancellala a mano su Discord.
 
 ## Come lavorare
 

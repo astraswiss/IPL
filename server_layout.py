@@ -11,6 +11,11 @@ ROLES = [
 # Roles made by older versions of the setup: removed when the server is rebuilt
 OLD_ROLES = ["🔔 Eventi", "🔔 10man", "🔔 Cerco team"]
 
+# HOW TO ADD A ROOM: add one line to LAYOUT, e.g. ("eventi", "members_ro", "Tornei e serate"),
+# optionally a first message in CONTENT, then push. The bot creates it within ~2 minutes
+# (it syncs the layout at every start, and on /sincronizza). Nothing is ever deleted by the sync.
+# Voice room: ("Lobby", "members", None, "voice").
+#
 # Who can see / write in each channel:
 #   public_ro    everyone (also not verified) reads, only founder + staff write
 #   verify       everyone reads, nobody writes (button only), hidden once verified
@@ -90,3 +95,13 @@ A fine mese i primi della classifica in <#{league}> vincono:
 • Partecipare è gratis. Account condivisi, smurf o boosting portano all'esclusione
 
 Lo staff contatta i vincitori per la consegna dei premi."""
+
+
+# First message posted when a channel is CREATED (not on later syncs). {name}, {rules}, {verify},
+# {league}, {prizes} are replaced with the community name and channel links.
+CONTENT = {
+    "benvenuto": WELCOME,
+    "regole": RULES,
+    "verifica": VERIFY,   # also gets the "Verificati con FACEIT" button
+    "premi": PRIZES,
+}

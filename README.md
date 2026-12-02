@@ -44,6 +44,7 @@ Dopo il login il membro riceve il ruolo ✅ Membro, il suo account FACEIT viene 
 ## Comandi
 
 - `/setupserver nome:IPL` (admin, il bot deve avere Amministratore ed essere in cima ai ruoli): **cancella tutti i canali** e ricrea il server: ruoli (Fondatore, Staff, Membro, livelli FACEIT), verifica all'ingresso, canali in cui scrive solo lo staff o solo il bot, league, premi, partite, classifiche. I collegamenti e i punti restano salvati.
+- `/sincronizza` (admin): crea stanze e ruoli mancanti da `server_layout.py` e sistema i permessi, **senza cancellare niente**. Succede anche da solo a ogni avvio del bot.
 - `/collega`: link personale per il login FACEIT
 - `/scollega [utente]`: scollega (lo staff può scollegare altri)
 - `/ultima`: referto della tua ultima partita

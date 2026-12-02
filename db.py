@@ -252,3 +252,26 @@ class DB:
         with dest:
             self.c.backup(dest)
         dest.close()
+
+    # --- servers managed by the layout sync ---
+    def _ensure_managed(self):
+        self.c.execute("CREATE TABLE IF NOT EXISTS managed (guild_id INTEGER PRIMARY KEY, name TEXT)")
+
+    def set_managed(self, guild_id, name):
+        self._ensure_managed()
+        self.c.execute("INSERT OR REPLACE INTO managed VALUES (?,?)", (guild_id, name))
+        self.c.commit()
+
+    def managed(self) -> list[tuple]:
+        self._ensure_managed()
+        return self.c.execute("SELECT guild_id, name FROM managed").fetchall()
+
+    def managed_name(self, guild_id) -> str | None:
+        self._ensure_managed()
+        r = self.c.execute("SELECT name FROM managed WHERE guild_id=?", (guild_id,)).fetchone()
+        return r[0] if r else None
+
+    def drop_leaderboard(self, guild_id):
+        self._ensure_lb()
+        self.c.execute("DELETE FROM leaderboards WHERE guild_id=?", (guild_id,))
+        self.c.commit()
