@@ -120,7 +120,7 @@ async def banners():
     assert w.sent[0].file == "benvenuto.gif" and w.sent[1].content, "banner must be on top"
     lg = next(c for c in g.text_channels if c.name == "league")
     print("league order:", [m.file or m.content[:25] for m in lg.sent])
-    assert lg.sent[0].file == "league.png"
+    assert not [m for m in lg.sent if m.file == "league.png" and not m.content], "no banner in #league"
     r = await bot.sync_server(g); print("banner resync:", bot._report_text(r))
 asyncio.run(banners())
 
@@ -130,11 +130,15 @@ async def banner_added_later():
     for c in g.text_channels:
         for m in [m for m in c.sent if m.file and not m.content and c.name != "league"]:
             await m.delete()
-    lg = next(c for c in g.text_channels if c.name == "league")
-    lg.sent[:] = [m for m in lg.sent if m is not lg.sent[0]]
     r = await bot.sync_server(g); print("added later:", bot._report_text(r).splitlines()[0][:90])
     w = next(c for c in g.text_channels if c.name == "benvenuto")
     assert w.sent[0].file == "benvenuto.gif" and w.sent[-1].content, [m.file or m.content[:10] for m in w.sent]
-    assert lg.sent[0].file == "league.png" and len(lg.sent) == 2, len(lg.sent)
+    # a banner that leaves the layout is deleted from its channel
+    server_layout.BANNERS["regole"], saved = None, server_layout.BANNERS["regole"]
+    del server_layout.BANNERS["regole"]
+    r = await bot.sync_server(g); print("removed:", [x for x in r["fixed"] if "banner" in x])
+    rg = next(c for c in g.text_channels if c.name == "regole")
+    assert not [m for m in rg.sent if m.file], "banner must be gone"
+    server_layout.BANNERS["regole"] = saved
     print("order ok after adding banners later")
 asyncio.run(banner_added_later())

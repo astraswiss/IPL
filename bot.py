@@ -911,6 +911,21 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
         if cname not in fresh:
             report["created"].append(f"banner #{cname}")
 
+    # Banners removed from the layout: delete the bot's banner message there
+    wanted_banners = set(getattr(server_layout, "BANNERS", {}))
+    for cname, chan in [(k, v) for k, v in ch.items() if isinstance(k, str)]:
+        if cname in wanted_banners:
+            continue
+        rec = db.banner_msg(guild.id, chan.id)
+        if not rec:
+            continue
+        try:
+            await (await chan.fetch_message(rec[0])).delete()
+        except discord.HTTPException:
+            pass
+        db.drop_banner_msg(guild.id, chan.id)
+        report["fixed"].append(f"tolto banner #{cname}")
+
     # Bot-written content (welcome, rules, ...): posted once, then edited whenever the text changes
     def cid(n):
         return ch[n].id if n in ch else 0

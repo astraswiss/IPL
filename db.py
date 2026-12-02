@@ -310,3 +310,8 @@ class DB:
         self._ensure_content()
         self.c.execute("DELETE FROM content_msgs WHERE guild_id=? AND channel_id=?", (guild_id, channel_id))
         self.c.commit()
+
+    def drop_banner_msg(self, guild_id, channel_id):
+        self._ensure_banner()
+        self.c.execute("DELETE FROM banner_msgs WHERE guild_id=? AND channel_id=?", (guild_id, channel_id))
+        self.c.commit()

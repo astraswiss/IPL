@@ -1,5 +1,6 @@
 """Renders the match report as a PNG image."""
 import io
+import os
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -131,102 +132,88 @@ LEVEL_RGB = {
 }
 
 
-def render_leaderboard(title: str, rows: list[dict], updated: str) -> io.BytesIO:
-    """rows: [{nickname, level, elo}] sorted by elo, highest first."""
-    row_h = 64
-    head_h = 170
+# --- Board images in the IPL brand (same look as the channel banners) ---
+B_BG = (11, 26, 18)
+B_PANEL = (16, 38, 26)
+B_PANEL2 = (20, 46, 32)
+B_GREEN = (46, 229, 157)
+B_TEXT = (232, 245, 236)
+B_MUTED = (120, 150, 132)
+B_FONT = os.path.join(FONTS, "BigShouldersDisplay.ttf")
+
+
+def _bs(size):
+    f = ImageFont.truetype(B_FONT, max(1, int(size)))
+    f.set_variation_by_name("Black")
+    return f
+
+
+def _board(title: str, subtitle: str, cols: list[tuple[str, int, str]], rows: list[dict], draw_row,
+           footer: str, empty: str) -> io.BytesIO:
+    """Shared branded board. cols: (label, x, anchor). draw_row(d, rank, row, cy) draws one row."""
+    row_h, head_h = 76, 300
     extra = max(len(rows) - TOP_N, 0)
     rows = rows[:TOP_N]
-    h = head_h + 40 + row_h * max(len(rows), 1) + (56 if extra else 0) + FOOT_H + PAD
-    img = Image.new("RGB", (W, h), BG)
+    h = head_h + 50 + row_h * max(len(rows), 1) + (64 if extra else 0) + 110
+    img = Image.new("RGB", (W, h), B_BG)
     d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, W, 10], fill=ORANGE)
-    d.text((PAD, 44), "CLASSIFICA ELO", font=_font("InterDisplay-Black.otf", 64), fill=TEXT)
-    d.text((PAD, 120), title.upper(), font=_font("InterDisplay-Bold.otf", 28), fill=MUTED)
-
-    hf = _font("Inter-SemiBold.otf", 20)
-    y = head_h
-    d.text((PAD + 24, y), "#", font=hf, fill=MUTED)
-    d.text((PAD + 110, y), "GIOCATORE", font=hf, fill=MUTED)
-    d.text((880, y), "LIVELLO", font=hf, fill=MUTED, anchor="ma")
-    d.text((W - PAD - 24, y), "ELO", font=hf, fill=MUTED, anchor="ra")
+    for x in range(760, W + 400, 46):                       # banner stripes, top right
+        d.line([(x, 260), (x + 170, 0)], fill=B_PANEL, width=14)
+    d.text((PAD, 66), "IPL", font=_bs(44), fill=B_GREEN, anchor="lm")
+    d.text((PAD + 70, 68), "ITALIAN PRO LEAGUE", font=_bs(26), fill=B_MUTED, anchor="lm")
+    d.text((PAD - 4, 170), title, font=_bs(130), fill=B_TEXT, anchor="lm")
+    d.text((PAD, 252), subtitle, font=_font("Inter-SemiBold.otf", 30), fill=B_GREEN, anchor="lm")
+    y = head_h + 10
+    hf = _bs(26)
+    for label, x, anchor in cols:
+        d.text((x, y), label, font=hf, fill=B_MUTED, anchor=anchor)
     y += 40
-
-    rf = _font("InterDisplay-Black.otf", 30)
-    nf = _font("Inter-SemiBold.otf", 30)
-    vf = _font("Inter-Medium.otf", 30)
-    lf = _font("InterDisplay-Black.otf", 22)
-    medal = {1: GOLD, 2: (192, 198, 210), 3: (205, 127, 50)}
     if not rows:
-        d.text((W / 2, y + 30), "Ancora nessun giocatore verificato", font=vf, fill=MUTED, anchor="mm")
+        d.text((W / 2, y + 36), empty, font=_font("Inter-Medium.otf", 30), fill=B_MUTED, anchor="mm")
     for i, r in enumerate(rows, start=1):
-        d.rounded_rectangle([PAD, y, W - PAD, y + row_h - 8], radius=12,
-                            fill=PANEL if i % 2 else PANEL_ALT)
-        cy = y + (row_h - 8) / 2
-        d.text((PAD + 32, cy), str(i), font=rf, fill=medal.get(i, MUTED), anchor="mm")
-        d.text((PAD + 110, cy), r["nickname"], font=nf, fill=TEXT, anchor="lm")
-        lvl = r.get("level") or 0
-        col = LEVEL_RGB.get(lvl, MUTED)
-        d.ellipse([880 - 22, cy - 22, 880 + 22, cy + 22], outline=col, width=4)
-        d.text((880, cy), str(lvl or "-"), font=lf, fill=col, anchor="mm")
-        d.text((W - PAD - 24, cy), f"{r.get('elo') or '-'}", font=vf, fill=TEXT, anchor="rm")
+        top3 = i <= 3
+        d.rounded_rectangle([PAD, y, W - PAD, y + row_h - 10], radius=16, fill=B_PANEL2 if top3 else B_PANEL,
+                            outline=B_GREEN if i == 1 else None, width=3 if i == 1 else 0)
+        draw_row(d, i, r, y + (row_h - 10) / 2)
         y += row_h
-
     if extra:
-        d.text((W / 2, y + 22), f"…e altri {extra} giocatori · usa /rank per la tua posizione",
-               font=_font("Inter-Medium.otf", 24), fill=MUTED, anchor="mm")
-    ff = _font("Inter-Medium.otf", 20)
-    d.text((PAD, h - PAD - 10), f"FACEIT · CS2 · aggiornata il {updated}", font=ff, fill=MUTED, anchor="lm")
-    d.rectangle([W - PAD - 60, h - PAD - 13, W - PAD, h - PAD - 7], fill=ORANGE)
+        d.text((W / 2, y + 26), f"…e altri {extra} giocatori · usa /rank per la tua posizione",
+               font=_font("Inter-Medium.otf", 26), fill=B_MUTED, anchor="mm")
+    d.text((PAD, h - 62), footer, font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="lm")
+    d.rectangle([0, h - 10, W, h], fill=B_GREEN)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     buf.seek(0)
     return buf
+
+
+B_MEDAL = {1: GOLD, 2: (192, 198, 210), 3: (205, 127, 50)}
+
+
+def render_leaderboard(title: str, rows: list[dict], updated: str) -> io.BytesIO:
+    """rows: [{nickname, level, elo}] sorted by elo, highest first."""
+    def row(d, i, r, cy):
+        d.text((PAD + 40, cy), str(i), font=_bs(46), fill=B_MEDAL.get(i, B_MUTED), anchor="mm")
+        d.text((PAD + 110, cy), r["nickname"], font=_font("Inter-SemiBold.otf", 32), fill=B_TEXT, anchor="lm")
+        lvl = r.get("level") or 0
+        col = LEVEL_RGB.get(lvl, B_MUTED)
+        d.ellipse([860 - 25, cy - 25, 860 + 25, cy + 25], outline=col, width=4)
+        d.text((860, cy), str(lvl or "-"), font=_bs(30), fill=col, anchor="mm")
+        d.text((W - PAD - 28, cy), f"{r.get('elo') or '-'}", font=_bs(46), fill=B_GREEN, anchor="rm")
+    return _board("CLASSIFICA ELO", f"Elo FACEIT dei membri di {title}", [
+        ("#", PAD + 40, "ma"), ("GIOCATORE", PAD + 110, "la"), ("LIVELLO", 860, "ma"), ("ELO", W - PAD - 28, "ra"),
+    ], rows, row, f"FACEIT · CS2 · aggiornata il {updated}", "Ancora nessun giocatore verificato")
 
 
 def render_league(title: str, month_label: str, rows: list[dict], min_stack: int = 1) -> io.BytesIO:
     """rows: [{nickname, points, wins, losses}] sorted, best first."""
-    row_h = 64
-    head_h = 170
-    extra = max(len(rows) - TOP_N, 0)
-    rows = rows[:TOP_N]
-    h = head_h + 40 + row_h * max(len(rows), 1) + (56 if extra else 0) + FOOT_H + PAD
-    img = Image.new("RGB", (W, h), BG)
-    d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, W, 10], fill=GOLD)
-    d.text((PAD, 44), "LEAGUE DEL MESE", font=_font("InterDisplay-Black.otf", 64), fill=TEXT)
-    d.text((PAD, 120), f"{title} · {month_label}".upper(), font=_font("InterDisplay-Bold.otf", 28), fill=MUTED)
-    hf = _font("Inter-SemiBold.otf", 20)
-    y = head_h
-    d.text((PAD + 24, y), "#", font=hf, fill=MUTED)
-    d.text((PAD + 110, y), "GIOCATORE", font=hf, fill=MUTED)
-    d.text((850, y), "V - S", font=hf, fill=MUTED, anchor="ma")
-    d.text((W - PAD - 24, y), "PUNTI", font=hf, fill=MUTED, anchor="ra")
-    y += 40
-    rf = _font("InterDisplay-Black.otf", 30)
-    nf = _font("Inter-SemiBold.otf", 30)
-    vf = _font("Inter-Medium.otf", 30)
-    pf = _font("InterDisplay-Black.otf", 32)
-    medal = {1: GOLD, 2: (192, 198, 210), 3: (205, 127, 50)}
-    if not rows:
-        d.text((W / 2, y + 30), "Ancora nessuna partita questo mese", font=vf, fill=MUTED, anchor="mm")
-    for i, r in enumerate(rows, start=1):
-        d.rounded_rectangle([PAD, y, W - PAD, y + row_h - 8], radius=12, fill=PANEL if i % 2 else PANEL_ALT)
-        cy = y + (row_h - 8) / 2
-        d.text((PAD + 32, cy), str(i), font=rf, fill=medal.get(i, MUTED), anchor="mm")
-        d.text((PAD + 110, cy), r["nickname"], font=nf, fill=TEXT, anchor="lm")
-        d.text((850, cy), f"{r['wins']} - {r['losses']}", font=vf, fill=TEXT, anchor="mm")
-        pcol = LOSS if r["points"] < 0 else medal.get(i, TEXT)
-        d.text((W - PAD - 24, cy), str(r["points"]), font=pf, fill=pcol, anchor="rm")
-        y += row_h
-    if extra:
-        d.text((W / 2, y + 22), f"…e altri {extra} giocatori · usa /rank per la tua posizione",
-               font=_font("Inter-Medium.otf", 24), fill=MUTED, anchor="mm")
-    ff = _font("Inter-Medium.otf", 20)
+    def row(d, i, r, cy):
+        d.text((PAD + 40, cy), str(i), font=_bs(46), fill=B_MEDAL.get(i, B_MUTED), anchor="mm")
+        d.text((PAD + 110, cy), r["nickname"], font=_font("Inter-SemiBold.otf", 32), fill=B_TEXT, anchor="lm")
+        d.text((830, cy), f"{r['wins']} - {r['losses']}", font=_bs(40), fill=B_TEXT, anchor="mm")
+        pcol = LOSS if r["points"] < 0 else B_GREEN
+        d.text((W - PAD - 28, cy), str(r["points"]), font=_bs(50), fill=pcol, anchor="rm")
     rule = "Solo full stack" if min_stack >= 5 else ("Conta ogni partita" if min_stack <= 1 else f"Almeno {min_stack} insieme")
-    d.text((PAD, h - PAD - 10), f"{rule} · vittoria +15 · sconfitta −9", font=ff, fill=MUTED, anchor="lm")
-    d.rectangle([W - PAD - 60, h - PAD - 13, W - PAD, h - PAD - 7], fill=GOLD)
-    buf = io.BytesIO()
-    img.save(buf, "PNG", optimize=True)
-    buf.seek(0)
-    return buf
+    return _board("LEAGUE", f"{month_label.capitalize()} · +15 vittoria · −9 sconfitta", [
+        ("#", PAD + 40, "ma"), ("GIOCATORE", PAD + 110, "la"), ("V - S", 830, "ma"), ("PUNTI", W - PAD - 28, "ra"),
+    ], rows, row, f"{rule} · il 1° del mese si riparte da zero", "Ancora nessuna partita questo mese")

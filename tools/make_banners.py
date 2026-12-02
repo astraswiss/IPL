@@ -138,9 +138,7 @@ if __name__ == "__main__":
     static("regole", "REGOLE", "Leggile prima di entrare", icon_rules)
     static("verifica", "VERIFICA", "Accedi con FACEIT ed entra in pochi secondi", icon_check)
     static("annunci", "ANNUNCI", "Le novità ufficiali di IPL", icon_megaphone)
-    static("league", "LEAGUE", "+15 vittoria · −9 sconfitta · ogni mese", icon_trophy)
     static("premi", "PREMI", "Chi chiude il mese in cima vince", icon_gift)
     static("partite", "PARTITE", "Il referto di ogni partita dei membri", icon_bars)
-    static("classifica-elo", "CLASSIFICA ELO", "I membri ordinati per elo FACEIT", icon_bars)
     for f in sorted(OUT.iterdir()):
         print(f.name, f.stat().st_size // 1024, "KiB")

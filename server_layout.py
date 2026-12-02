@@ -150,13 +150,13 @@ CONTENT = {
 
 # Banner image at the top of a channel (files in banners/, made by tools/make_banners.py).
 # The bot posts it as the FIRST message; if the file changes, it replaces the image.
+# Removing a channel from here makes the bot delete its banner message there.
+# #league and #classifica-elo have none on purpose: their board image already has the banner look.
 BANNERS = {
     "benvenuto": "banners/benvenuto.gif",
     "regole": "banners/regole.png",
     "verifica": "banners/verifica.png",
     "annunci": "banners/annunci.png",
-    "league": "banners/league.png",
     "premi": "banners/premi.png",
     "partite": "banners/partite.png",
-    "classifica-elo": "banners/classifica-elo.png",
 }
