@@ -33,7 +33,7 @@ Esempi di richieste del proprietario: "cambia il testo di benvenuto", "mi serve 
 Non crearli a mano su Discord: aggiungili in `server_layout.py`.
 - Stanza di testo: una riga in `LAYOUT`, es. `("eventi", "members_ro", "Tornei e serate")`.
 - Stanza vocale: `("Lobby", "members", None, "voice")`.
-- Testo fisso della stanza (benvenuto, regole, premi…): una voce in `CONTENT` (`{name}`, `{rules}`, `{verify}`, `{league}`, `{prizes}` vengono sostituiti). Se il testo cambia, il bot **modifica il suo messaggio** nella stanza invece di scriverne uno nuovo.
+- Testo fisso della stanza (benvenuto, regole, premi…): una voce in `CONTENT` (`{name}`, `{rules}`, `{verify}`, `{league}`, `{prizes}`, `{scout}`, `{comandi}` vengono sostituiti). Se il testo cambia, il bot **modifica il suo messaggio** nella stanza invece di scriverne uno nuovo. Nelle stanze dove scrivono i membri (profilo `members`) il messaggio viene anche **fissato** (pin). Non scrivere "1." all'inizio di un grassetto: Discord lo legge come lista e spezza le righe; usa 1️⃣ 2️⃣ ….
 - Ruolo: una voce in `ROLES`.
 - Profili di permesso: `public_ro`, `verify`, `members_ro` (scrive solo staff), `bot_ro` (scrive solo il bot), `members`, `staff`. Se ne serve uno nuovo, aggiungilo in `_overwrites()` in `bot.py`.
 
@@ -74,13 +74,15 @@ Funziona in produzione sul server **IPL – Italian Pro League**:
 - referto di ogni partita in #partite (immagine con le due squadre, badge, MVP, avviso smurf);
 - league mensile +15/−9 con classifica che si aggiorna da sola, annuncio dei vincitori il 1° del mese;
 - classifica elo, `/scout`, controllo ban degli avversari, `/punti` per lo staff;
-- sincronizzazione del layout del server, backup giornaliero, limiti API FACEIT.
+- sincronizzazione del layout del server, backup giornaliero, limiti API FACEIT;
+- stanze #cerco-compagni e #comandi, vocali (Lobby, Partita 1–3), guide fissate in #scout, #comandi e #cerco-compagni.
 
 ## Prossimi passi (decide il proprietario)
 
 1. Lanciare `/sincronizza` una volta nel server (i server creati prima della sincronizzazione non sono ancora "gestiti").
 2. Attivare "Server Members Intent" nel Developer Portal, poi `MEMBERS_INTENT=1` nel `.env` e riavvio.
-3. Decidere i premi del primo mese e scriverli in `CONTENT["premi"]` (il bot aggiorna da solo il messaggio in #premi).
+3. Decidere i premi del primo mese e scriverli in `PRIZES` (oggi dice "Premi in arrivo"; il bot aggiorna da solo il messaggio in #premi).
+3b. Lo 🛡️ Staff non ha `manage_guild`, quindi non vede `/punti` e non può `/scollega` altri utenti: oggi li usa solo il Fondatore. Da decidere col proprietario (tocca i punti).
 4. **#partite con tanti giocatori**: proposta di pubblicare solo i momenti speciali (partite con 2+ membri insieme, ACE, 4K, clutch 1v2, 30+ kill, smurf) più un riepilogo serale alle 23. Non ancora deciso.
 5. Avviso sul telefono se il bot va offline (es. healthchecks.io o Uptime Kuma sul server Hetzner). Non ancora deciso.
-6. Idee scartate di proposito, da non reintrodurre senza richiesta: referral, foto profilo FACEIT sulla card, rating (FACEIT o HLTV), commento ironico sulla card, collegamento tramite nickname, 10man e vocali nel layout iniziale.
+6. Idee scartate di proposito, da non reintrodurre senza richiesta: referral, foto profilo FACEIT sulla card, rating (FACEIT o HLTV), commento ironico sulla card, collegamento tramite nickname, 10man. (I vocali sono stati aggiunti su richiesta del proprietario il 2 dicembre 2026.)

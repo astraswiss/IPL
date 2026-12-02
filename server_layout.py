@@ -40,7 +40,15 @@ LAYOUT = [
     ]),
     ("💬 COMMUNITY", [
         ("generale", "members", "Chiacchiere su CS e non solo"),
+        ("cerco-compagni", "members", "Cerchi qualcuno con cui giocare? Scrivi livello, ruolo e orario"),
+        ("comandi", "members", "Usa qui i comandi del bot: /ultima, /league, /scout"),
         ("scout", "members", "Usa /scout con il link della match room prima del veto"),
+    ]),
+    ("🔊 VOCALI", [
+        ("Lobby", "members", None, "voice"),
+        ("Partita 1", "members", None, "voice"),
+        ("Partita 2", "members", None, "voice"),
+        ("Partita 3", "members", None, "voice"),
     ]),
     ("🛡️ STAFF", [
         ("staff-chat", "staff", "Solo staff"),
@@ -87,11 +95,9 @@ Verificandoti confermi di aver letto e accettato le <#{rules}>."""
 
 PRIZES = """# 🎁 Premi della league
 
-A fine mese i primi della classifica in <#{league}> vincono:
+A fine mese i primi tre della classifica in <#{league}> vincono i premi del mese.
 
-🥇 **1° posto**: _da definire_
-🥈 **2° posto**: _da definire_
-🥉 **3° posto**: _da definire_
+🥇🥈🥉 **Premi in arrivo:** li annunciamo qui a breve!
 
 **Come funziona**
 • Conta ogni partita FACEIT CS2 giocata dopo esserti verificato: **+15** se vinci, **−9** se perdi
@@ -102,11 +108,41 @@ A fine mese i primi della classifica in <#{league}> vincono:
 Lo staff contatta i vincitori per la consegna dei premi."""
 
 
-# First message posted when a channel is CREATED (not on later syncs). {name}, {rules}, {verify},
-# {league}, {prizes} are replaced with the community name and channel links.
+SCOUT = """## 🔎 Come usare lo scout
+Prima del veto, scopri in pochi secondi contro chi giochi:
+
+1️⃣ Apri la tua match room su FACEIT e copia il link dalla barra dell'indirizzo
+2️⃣ Qui scrivi `/scout` e incolla il link nel campo **stanza**
+3️⃣ Il bot ti mostra elo, livello e statistiche di ogni avversario, più le mappe **da bannare** (le loro migliori) e **da scegliere** (le loro peggiori)
+
+Se nella partita non c'è nessun membro verificato, vedi lo scout di entrambe le squadre."""
+
+COMMANDS = """## 🤖 Comandi del bot
+Scrivi `/` qui sotto e scegli il comando:
+
+📊 `/ultima` — il referto della tua ultima partita FACEIT
+🏆 `/league` — la classifica della league del mese
+🔎 `/scout` — analizza gli avversari prima del veto (meglio in <#{scout}>)
+🔗 `/collega` — collega il tuo account FACEIT, se non l'hai già fatto in <#{verify}>
+❌ `/scollega` — scollega il tuo account: le tue partite smettono di contare per la league
+
+Le classifiche si aggiornano da sole in <#{league}>, non serve chiederle qui."""
+
+LFG = """## 🎮 Cerchi qualcuno con cui giocare?
+Scrivi un messaggio così:
+> **Livello:** 7 · **Ruolo:** entry / AWP / support · **Quando:** stasera dalle 21
+
+Poi ci si trova in un vocale 🔊 **Partita** e si gioca insieme! 🎯"""
+
+# First message posted when a channel is CREATED, then edited whenever the text changes.
+# {name}, {rules}, {verify}, {league}, {prizes}, {scout}, {comandi} are replaced with the
+# community name and channel links. In rooms where members write, the bot also pins it.
 CONTENT = {
     "benvenuto": WELCOME,
     "regole": RULES,
     "verifica": VERIFY,   # also gets the "Verificati con FACEIT" button
     "premi": PRIZES,
+    "cerco-compagni": LFG,
+    "comandi": COMMANDS,
+    "scout": SCOUT,
 }

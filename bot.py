@@ -820,7 +820,9 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
     # Bot-written content (welcome, rules, ...): posted once, then edited whenever the text changes
     def cid(n):
         return ch[n].id if n in ch else 0
-    fmt = dict(name=name, rules=cid("regole"), verify=cid("verifica"), league=cid("league"), prizes=cid("premi"))
+    fmt = dict(name=name, rules=cid("regole"), verify=cid("verifica"), league=cid("league"), prizes=cid("premi"),
+               scout=cid("scout"), comandi=cid("comandi"))
+    profiles = {c[1]: c[2] for c in _layout_channels()}
     for cname, text in server_layout.CONTENT.items():
         if cname not in ch:
             continue
@@ -839,9 +841,11 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
                 msg = None
         elif cname not in fresh:
             # Server made before content tracking: adopt the bot's own first message in the channel
+            # (never a reply to a slash command, e.g. an old /scout answer)
             try:
                 async for m in chan.history(limit=20, oldest_first=True):
-                    if m.author.id == client.user.id and m.content:
+                    if (m.author.id == client.user.id and m.content
+                            and getattr(m, "interaction_metadata", None) is None):
                         msg = m
                         break
             except (discord.HTTPException, AttributeError):
@@ -854,6 +858,12 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
             msg = await chan.send(body, **({"view": view} if view else {}))
             if cname not in fresh:
                 report["created"].append(f"testo #{cname}")
+            if profiles.get(cname) == "members":
+                # Members chat here: pin the guide so it stays reachable
+                try:
+                    await msg.pin(reason="sync layout")
+                except discord.HTTPException as ex:
+                    log.warning("pin failed in #%s: %s", cname, ex)
         db.set_content_msg(guild.id, chan.id, msg.id, h)
 
     # Features wired to the layout channels
