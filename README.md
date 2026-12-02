@@ -48,7 +48,8 @@ Dopo il login il membro riceve il ruolo ✅ Membro, il suo account FACEIT viene 
 - `/collega`: link personale per il login FACEIT
 - `/scollega [utente]`: scollega (lo staff può scollegare altri)
 - `/ultima`: referto della tua ultima partita
-- `/scout stanza:link`: analisi degli avversari prima del veto
+- `/rank [utente]`: posizione in league ed elo, tua o di un altro membro (risposta privata)
+- `/scout [stanza:link]`: analisi degli avversari prima del veto; senza link trova da solo la tua partita in corso
 - `/league`: classifica del mese
 - `/punti utente punti motivo` (staff): correzioni della league, registrate in #staff-chat
 

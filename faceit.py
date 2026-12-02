@@ -8,6 +8,8 @@ import aiohttp
 log = logging.getLogger("faceit")
 
 BASE = "https://open.faceit.com/data/v4"
+WEB_ONGOING = "https://www.faceit.com/api/match/v1/matches/groupByState"
+DONE_STATES = {"FINISHED", "CANCELLED", "ABORTED"}
 
 
 class FaceitError(Exception):
@@ -82,6 +84,41 @@ class Faceit:
             f"/players/{player_id}/history", {"game": "cs2", "offset": 0, "limit": limit}
         )
         return (data or {}).get("items", [])
+
+    async def ongoing_match(self, player_id: str) -> str | None:
+        """Match id of the player's current (not finished) match, or None.
+
+        The Data API history usually lists only finished matches, so we also ask the
+        endpoint the FACEIT website uses (unofficial, no key sent). Callers should
+        confirm the status with match_details()."""
+        try:
+            for m in await self.recent_matches(player_id, limit=3):
+                if (m.get("status") or "").upper() not in DONE_STATES:
+                    return m.get("match_id")
+        except FaceitError:
+            pass
+        try:
+            await self._throttle()
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as s:
+                async with s.get(WEB_ONGOING, params={"userId": player_id}) as r:
+                    if r.status != 200:
+                        log.info("ongoing lookup: HTTP %s", r.status)
+                        return None
+                    data = await r.json(content_type=None)
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as ex:
+            log.info("ongoing lookup failed: %r", ex)
+            return None
+        payload = (data or {}).get("payload") or {}
+        if not isinstance(payload, dict):
+            return None
+        for state, matches in payload.items():
+            if state.upper() in DONE_STATES:
+                continue
+            for m in matches or []:
+                mid = m.get("id") or m.get("matchId") if isinstance(m, dict) else None
+                if mid:
+                    return mid
+        return None
 
     async def match_stats(self, match_id: str) -> dict | None:
         return await self._get(f"/matches/{match_id}/stats")

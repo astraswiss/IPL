@@ -20,6 +20,8 @@ class Resp:
     async def defer(self, **k): out.append(("defer", k))
 class FU:
     async def send(self, t, **k): out.append((t, k))
+class Member:
+    def __init__(self, uid, name): self.id = uid; self.display_name = name
 def inter(uid):
     class I: guild_id = G; guild = Guild(); response = Resp(); followup = FU()
     I.user = type("U", (), {"id": uid})()
@@ -34,4 +36,12 @@ async def main():
     assert "Ti mancano **16 punti**" in out[3][0]
     assert "nessuna partita" in out[5][0] and "3° su 3" in out[5][0]
     assert "verificati" in out[7][0]
+    # /rank utente: someone else's position
+    await bot.rank.callback(inter(3), Member(2, "BeppeDiscord"))
+    text, kw = out[-1]; print(f"--- user 3 looks at 2\n{text}")
+    assert kw.get("ephemeral") and "Le classifiche di Beppe" in text and "Gli mancano **16 punti**" in text
+    await bot.rank.callback(inter(1), Member(99, "Zio"))
+    assert "Zio non ha ancora collegato FACEIT" in out[-1][0]
+    await bot.rank.callback(inter(1), Member(1, "Anna"))
+    assert "Le tue classifiche" in out[-1][0]
 asyncio.run(main())

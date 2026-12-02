@@ -42,7 +42,7 @@ LAYOUT = [
         ("generale", "members", "Chiacchiere su CS e non solo"),
         ("cerco-compagni", "members", "Cerchi qualcuno con cui giocare? Scrivi livello, ruolo e orario"),
         ("comandi", "members", "Usa qui i comandi del bot: /rank, /ultima, /league, /scout"),
-        ("scout", "members", "Usa /scout con il link della match room prima del veto"),
+        ("scout", "members", "Usa /scout prima del veto: trova da solo la tua partita in corso"),
     ]),
     ("🔊 VOCALI", [
         ("Lobby", "members", None, "voice"),
@@ -111,19 +111,19 @@ Lo staff contatta i vincitori per la consegna dei premi."""
 SCOUT = """## 🔎 Come usare lo scout
 Prima del veto, scopri in pochi secondi contro chi giochi:
 
-1\\. Apri la tua match room su FACEIT e copia il link dalla barra dell'indirizzo
-2\\. Qui scrivi `/scout` e incolla il link nel campo **stanza**
+1\\. Entra nella tua match room su FACEIT
+2\\. Qui scrivi `/scout` e invia: il bot trova da solo la tua partita in corso
 3\\. Il bot ti mostra elo, livello e statistiche di ogni avversario, più le mappe **da bannare** (le loro migliori) e **da scegliere** (le loro peggiori)
 
-Se nella partita non c'è nessun membro verificato, vedi lo scout di entrambe le squadre."""
+Per guardare la partita di qualcun altro, incolla il link della match room nel campo **stanza**. Se nella partita non c'è nessun membro verificato, vedi lo scout di entrambe le squadre."""
 
 COMMANDS = """## 🤖 Comandi del bot
 Scrivi `/` qui sotto e scegli il comando:
 
-• `/rank` — la tua posizione nella league e nell'elo, con i tuoi punti (la risposta la vedi solo tu)
+• `/rank` — la tua posizione nella league e nell'elo, con i tuoi punti. Scegli un **utente** per vedere quella di un altro membro (la risposta la vedi solo tu)
 • `/ultima` — il referto della tua ultima partita FACEIT
 • `/league` — la classifica della league del mese
-• `/scout` — analizza gli avversari prima del veto (meglio in <#{scout}>)
+• `/scout` — analizza gli avversari della tua partita in corso prima del veto (meglio in <#{scout}>)
 • `/collega` — collega il tuo account FACEIT, se non l'hai già fatto in <#{verify}>
 • `/scollega` — scollega il tuo account: le tue partite smettono di contare per la league
 

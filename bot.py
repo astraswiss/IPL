@@ -471,17 +471,35 @@ async def _safe_leaderboard(guild_id: int):
 
 
 @tree.command(name="scout", description="Analizza gli avversari di una partita FACEIT prima del veto")
-@app_commands.describe(stanza="Link della match room FACEIT (o l'ID della partita)")
-async def scout_cmd(inter: discord.Interaction, stanza: str):
-    match_id = scout.match_id_from(stanza)
-    if not match_id:
-        await inter.response.send_message("Questo non sembra il link di una match room FACEIT.", ephemeral=True)
-        return
+@app_commands.describe(stanza="Link della match room FACEIT. Se lo lasci vuoto cerco la tua partita in corso")
+async def scout_cmd(inter: discord.Interaction, stanza: str | None = None):
+    if stanza:
+        match_id = scout.match_id_from(stanza)
+        if not match_id:
+            await inter.response.send_message("Questo non sembra il link di una match room FACEIT.", ephemeral=True)
+            return
+    else:
+        player_id = db.player_of(inter.guild_id, inter.user.id)
+        if not player_id:
+            await inter.response.send_message(
+                "Prima verificati con FACEIT con `/collega`, oppure incolla il link della match room.",
+                ephemeral=True)
+            return
+        match_id = None
     await inter.response.defer()
-    try:
-        details = await faceit.match_details(match_id)
-    except FaceitError:
-        details = None
+    details = None
+    if match_id is None:
+        match_id = await faceit.ongoing_match(player_id)
+    if match_id:
+        try:
+            details = await faceit.match_details(match_id)
+        except FaceitError:
+            details = None
+    if not stanza and (not details or (details.get("status") or "").upper() in ("FINISHED", "CANCELLED", "ABORTED")):
+        await inter.followup.send(
+            "Non sei in nessuna partita in corso su FACEIT. Entra nella match room e riprova, "
+            "oppure scrivi `/scout` con il link della stanza.")
+        return
     if not details:
         await inter.followup.send("Non trovo questa partita su FACEIT.")
         return
@@ -597,26 +615,35 @@ async def daily_backup():
         os.remove(os.path.join(BACKUP_DIR, old))
 
 
-@tree.command(name="rank", description="La tua posizione nella league del mese e nella classifica elo (solo tu la vedi)")
-async def rank(inter: discord.Interaction):
+@tree.command(name="rank", description="La posizione in league ed elo, tua o di un altro membro (solo tu la vedi)")
+@app_commands.describe(utente="Il membro da guardare (lascia vuoto per te)")
+async def rank(inter: discord.Interaction, utente: discord.Member | None = None):
     await inter.response.defer(ephemeral=True)
-    gid, uid = inter.guild_id, inter.user.id
+    gid = inter.guild_id
+    self_check = utente is None or utente.id == inter.user.id
+    uid = inter.user.id if self_check else utente.id
     player_id = db.player_of(gid, uid)
     if not player_id:
-        await inter.followup.send("Prima verificati con FACEIT con `/collega`.", ephemeral=True)
+        msg = ("Prima verificati con FACEIT con `/collega`." if self_check
+               else f"{utente.display_name} non ha ancora collegato FACEIT.")
+        await inter.followup.send(msg, ephemeral=True)
         return
     month = time.strftime("%Y-%m")
     rows = league_rows(inter.guild, month)
-    lines = [f"## Le tue classifiche · {month_label(month)}"]
+    nick = next((n for u, _, n in db.guild_links(gid) if u == uid), None) or (utente.display_name if utente else "")
+    title = "Le tue classifiche" if self_check else f"Le classifiche di {nick}"
+    lines = [f"## {title} · {month_label(month)}"]
     pos = next((i for i, r in enumerate(rows, start=1) if r["user_id"] == uid), None)
     if pos:
         r = rows[pos - 1]
         lines.append(f"**League:** {pos}° su {len(rows)} · **{r['points']} punti** · {r['wins']} V – {r['losses']} S")
         if pos > 1:
             gap = rows[pos - 2]["points"] - r["points"]
-            lines.append(f"Ti mancano **{gap + 1} punti** per superare {rows[pos - 2]['nickname']}.")
+            verb = "Ti mancano" if self_check else "Gli mancano"
+            lines.append(f"{verb} **{gap + 1} punti** per superare {rows[pos - 2]['nickname']}.")
     else:
-        lines.append("**League:** nessuna partita questo mese. Gioca su FACEIT e i punti arrivano da soli.")
+        lines.append("**League:** nessuna partita questo mese." +
+                     (" Gioca su FACEIT e i punti arrivano da soli." if self_check else ""))
     ranking = elo_ranking.get(gid)
     if ranking is None:
         try:

@@ -24,7 +24,7 @@ Bot Discord della community **IPL – Italian Pro League** (CS2 su FACEIT). Gira
 | `configura.py` | Chiede e salva nel `.env` i valori del login FACEIT |
 | `update.sh` | Aggiornamento automatico da GitHub (cron ogni 2 minuti) |
 
-Comandi Discord: `/collega`, `/scollega`, `/rank` (posizione privata in league ed elo), `/ultima`, `/scout`, `/league`, `/punti` (solo fondatore), `/sincronizza` (admin: applica il layout senza cancellare), `/setupserver` (admin: **cancella tutti i canali** e ricostruisce il server).
+Comandi Discord: `/collega`, `/scollega`, `/rank [utente]` (posizione privata in league ed elo, propria o di un altro), `/ultima`, `/scout [stanza]` (senza link trova la partita in corso di chi scrive), `/league`, `/punti` (solo fondatore), `/sincronizza` (admin: applica il layout senza cancellare), `/setupserver` (admin: **cancella tutti i canali** e ricostruisce il server).
 
 ## Aggiungere stanze o ruoli, cambiare i testi
 
@@ -57,7 +57,7 @@ Redirect URI registrata su FACEIT App Studio: `https://pi.tailc904d0.ts.net/face
 ## Cose da sapere
 
 - Il Data API pubblico di FACEIT **non restituisce il FACEIT Rating** né le foto profilo in modo affidabile: sono stati provati e tolti di proposito.
-- Il controllo "partita in corso" non è disponibile senza webhook: nel log restano le righe `LIVE-TEST` per verificarlo in futuro.
+- Partita in corso: il Data API di solito non la mostra. `/scout` senza link usa `Faceit.ongoing_match`, che prova la cronologia e poi l'endpoint non ufficiale del sito FACEIT (`groupByState`, senza chiave). Se FACEIT lo cambia, `/scout` senza link risponde "nessuna partita in corso": il link funziona sempre. Nel log restano le righe `LIVE-TEST`.
 - Il database è `bot.db`; i backup giornalieri sono in `backups/` (ultimi 14 giorni).
 
 ## Lavorare da VS Code
