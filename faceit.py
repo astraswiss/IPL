@@ -1,5 +1,7 @@
-"""Minimal async client for the FACEIT Data API v4."""
+"""Minimal async client for the FACEIT Data API v4, with rate limiting and retries."""
+import asyncio
 import logging
+import time
 
 import aiohttp
 
@@ -12,22 +14,48 @@ class FaceitError(Exception):
     pass
 
 
+MAX_PER_SECOND = 8   # stay well under FACEIT's limits
+RETRIES = 4
+
+
 class Faceit:
     def __init__(self, api_key: str):
         self._headers = {"Authorization": f"Bearer {api_key}"}
         self._session: aiohttp.ClientSession | None = None
+        self._lock = asyncio.Lock()
+        self._last = 0.0
+
+    async def _throttle(self):
+        async with self._lock:
+            wait = self._last + 1 / MAX_PER_SECOND - time.monotonic()
+            if wait > 0:
+                await asyncio.sleep(wait)
+            self._last = time.monotonic()
 
     async def _get(self, path: str, params: dict | None = None) -> dict | None:
         if self._session is None or self._session.closed:
             self._session = aiohttp.ClientSession(
                 headers=self._headers, timeout=aiohttp.ClientTimeout(total=15)
             )
-        async with self._session.get(BASE + path, params=params) as r:
-            if r.status == 404:
-                return None
-            if r.status != 200:
-                raise FaceitError(f"{r.status} on {path}: {await r.text()}")
-            return await r.json()
+        for attempt in range(RETRIES):
+            await self._throttle()
+            try:
+                async with self._session.get(BASE + path, params=params) as r:
+                    if r.status == 404:
+                        return None
+                    if r.status == 429 or r.status >= 500:
+                        retry_after = float(r.headers.get("Retry-After", 0) or 0)
+                        delay = max(retry_after, 2 ** attempt * 2)
+                        log.warning("FACEIT %s on %s, retry in %.0fs", r.status, path, delay)
+                        await asyncio.sleep(delay)
+                        continue
+                    if r.status != 200:
+                        raise FaceitError(f"{r.status} on {path}: {await r.text()}")
+                    return await r.json()
+            except (aiohttp.ClientError, asyncio.TimeoutError) as ex:
+                log.warning("FACEIT network error on %s: %r", path, ex)
+                await asyncio.sleep(2 ** attempt)
+        raise FaceitError(f"gave up on {path} after {RETRIES} attempts")
 
     async def player_by_nickname(self, nickname: str) -> dict | None:
         return await self._get("/players", {"nickname": nickname, "game": "cs2"})

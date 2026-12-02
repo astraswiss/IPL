@@ -41,6 +41,7 @@ db = DB(os.environ.get("DB_PATH", "bot.db"))
 faceit = Faceit(FACEIT_API_KEY)
 
 intents = discord.Intents.default()
+intents.members = True  # needs "Server Members Intent" on in the Developer Portal
 client = discord.Client(intents=intents)
 tree = app_commands.CommandTree(client)
 
@@ -371,6 +372,13 @@ async def sync_guild_levels(guild: discord.Guild, cache: dict | None = None):
         await apply_level(guild, member, info["level"], roles)
 
 
+def still_member(guild: discord.Guild, user_id: int) -> bool:
+    """False only when we know for sure the user left (member list loaded)."""
+    if not getattr(guild, "chunked", False):
+        return True
+    return guild.get_member(user_id) is not None
+
+
 async def update_leaderboard(guild: discord.Guild, cache: dict | None = None):
     """Re-render the pinned leaderboard image and edit the message in place."""
     entry = db.leaderboard(guild.id)
@@ -383,7 +391,9 @@ async def update_leaderboard(guild: discord.Guild, cache: dict | None = None):
     if channel is None:
         return
     rows = []
-    for _, player_id, nick in db.guild_links(guild.id):
+    for uid, player_id, nick in db.guild_links(guild.id):
+        if not still_member(guild, uid):
+            continue
         info = await player_info(player_id, cache)
         if info:
             rows.append({"nickname": info["nickname"] or nick, "level": info["level"], "elo": info["elo"] or 0})
@@ -506,6 +516,8 @@ def league_rows(guild: discord.Guild, month: str) -> list[dict]:
     names = {uid: nick for uid, _, nick in db.guild_links(guild.id)}
     rows = []
     for uid, pts, w, l in db.league_table(guild.id, month):
+        if not still_member(guild, uid):
+            continue
         member = guild.get_member(uid)
         rows.append({"nickname": names.get(uid) or (member.display_name if member else "sconosciuto"),
                      "points": pts, "wins": w, "losses": l, "user_id": uid})
@@ -542,6 +554,40 @@ async def update_league_board(guild: discord.Guild):
         await msg.edit(content=None, attachments=[discord.File(png, filename="league.png")])
     except discord.NotFound:
         db.drop_league_board(guild.id)
+
+
+@tree.command(name="punti", description="Solo staff: aggiungi o togli punti league a un membro")
+@app_commands.describe(utente="Il membro", punti="Punti da aggiungere (negativo per togliere)", motivo="Perché")
+@app_commands.default_permissions(manage_guild=True)
+async def punti(inter: discord.Interaction, utente: discord.Member, punti: int, motivo: str):
+    month = time.strftime("%Y-%m")
+    db.league_bonus(inter.guild_id, month, utente.id, punti)
+    await inter.response.send_message(
+        f"{punti:+d} punti a {utente.mention} per {month_label(month)}. Motivo: {motivo}", ephemeral=True)
+    staff = discord.utils.get(inter.guild.text_channels, name="staff-chat")
+    if staff:
+        await staff.send(f"📝 {inter.user.mention} ha dato **{punti:+d} punti** a {utente.mention}. Motivo: {motivo}")
+    try:
+        await update_league_board(inter.guild)
+    except Exception:
+        log.exception("league board refresh after /punti failed")
+
+
+BACKUP_DIR = os.environ.get("BACKUP_DIR", "backups")
+BACKUP_KEEP = 14
+
+
+@tasks.loop(hours=6)
+async def daily_backup():
+    """One copy of the database per day, last 14 days kept."""
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    path = os.path.join(BACKUP_DIR, f"bot-{time.strftime('%Y-%m-%d')}.db")
+    if not os.path.exists(path):
+        db.backup(path)
+        log.info("backup written: %s", path)
+    files = sorted(f for f in os.listdir(BACKUP_DIR) if f.startswith("bot-") and f.endswith(".db"))
+    for old in files[:-BACKUP_KEEP]:
+        os.remove(os.path.join(BACKUP_DIR, old))
 
 
 @tree.command(name="league", description="La classifica della league del mese: +15 a vittoria, -9 a sconfitta")
@@ -833,6 +879,8 @@ async def on_ready():
         ban_check.start()
     if not league_month_end.is_running():
         league_month_end.start()
+    if not daily_backup.is_running():
+        daily_backup.start()
     log.info("Online as %s in %d servers", client.user, len(client.guilds))
 
 

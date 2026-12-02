@@ -49,6 +49,7 @@ Dopo il login il membro riceve il ruolo ✅ Membro, il suo account FACEIT viene 
 - `/ultima`: referto della tua ultima partita
 - `/scout stanza:link`: analisi degli avversari prima del veto
 - `/league`: classifica del mese
+- `/punti utente punti motivo` (staff): correzioni della league, registrate in #staff-chat
 
 ## Come funziona
 
@@ -62,3 +63,9 @@ Dopo il login il membro riceve il ruolo ✅ Membro, il suo account FACEIT viene 
 ```bash
 (crontab -l 2>/dev/null; echo "*/2 * * * * $HOME/faceit-bot/update.sh >> $HOME/faceit-bot/update.log 2>&1") | crontab -
 ```
+
+## Affidabilità
+
+- Richieste a FACEIT limitate a 8 al secondo, con nuovi tentativi automatici se FACEIT risponde "troppe richieste" o ha problemi.
+- Backup del database ogni giorno in `backups/`, tenuti 14 giorni.
+- Chi esce dal server sparisce dalle classifiche (i dati restano se rientra). Serve **Server Members Intent** attivo nel Developer Portal → Bot.

@@ -237,3 +237,18 @@ class DB:
     def player_of(self, guild_id, user_id) -> str | None:
         r = self.c.execute("SELECT player_id FROM links WHERE guild_id=? AND user_id=?", (guild_id, user_id)).fetchone()
         return r[0] if r else None
+
+    def league_bonus(self, guild_id, month, user_id, points):
+        """Staff correction: add (or remove, if negative) points without touching wins/losses."""
+        self._ensure_league()
+        self.c.execute("INSERT OR IGNORE INTO league (guild_id, month, user_id) VALUES (?,?,?)", (guild_id, month, user_id))
+        self.c.execute("UPDATE league SET points=points+? WHERE guild_id=? AND month=? AND user_id=?",
+                       (points, guild_id, month, user_id))
+        self.c.commit()
+
+    def backup(self, path: str):
+        import sqlite3
+        dest = sqlite3.connect(path)
+        with dest:
+            self.c.backup(dest)
+        dest.close()
