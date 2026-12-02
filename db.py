@@ -62,3 +62,9 @@ class DB:
         cur = self.c.execute("INSERT OR IGNORE INTO posted VALUES (?,?)", (guild_id, match_id))
         self.c.commit()
         return cur.rowcount > 0
+
+    def owner_of(self, guild_id, player_id) -> int | None:
+        r = self.c.execute(
+            "SELECT user_id FROM links WHERE guild_id=? AND player_id=?", (guild_id, player_id)
+        ).fetchone()
+        return r[0] if r else None

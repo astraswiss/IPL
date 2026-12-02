@@ -1,6 +1,6 @@
 # FACEIT Bot
 
-Dopo ogni partita FACEIT CS2 dei membri collegati, pubblica nel server un referto con stats, MVP e un commento ironico.
+Dopo ogni partita FACEIT CS2 dei membri collegati, pubblica nel server un referto con risultato, stats e MVP.
 
 ## Installazione sul Raspberry Pi
 
@@ -27,7 +27,9 @@ journalctl -u faceit-bot -f      # log
 ## Uso su Discord
 
 - `/canale` (admin) nel canale dove vuoi i referti
-- `/link tuonick` ognuno collega il suo account
+- `/setup` (admin) pubblica il messaggio con il pulsante "Collega FACEIT"
+- `/link tuonick` oppure il pulsante: ognuno collega il suo account
+- `/unlink` scollega (gli admin: `/unlink @utente`)
 - `/ultima` referto immediato dell'ultima partita (per provare)
 
 Il bot controlla le nuove partite ogni 3 minuti (`POLL_SECONDS`).
