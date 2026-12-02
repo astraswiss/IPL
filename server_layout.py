@@ -73,8 +73,6 @@ Clicca il pulsante e accedi con il tuo **account FACEIT**. In pochi secondi:
 🏷️ il tuo nome nel server diventa il tuo nickname FACEIT
 🎨 ricevi il ruolo con il tuo livello FACEIT
 
-🎁 **Ti ha invitato un amico?** Dopo la verifica scrivi `/invitato_da @amico`: quando avrai giocato 3 partite riceverà +5 punti nella league.
-
 Verificandoti confermi di aver letto e accettato le <#{rules}>."""
 
 PRIZES = """# 🎁 Premi della league
@@ -89,7 +87,6 @@ A fine mese i primi della classifica in <#{league}> vincono:
 • Conta ogni partita FACEIT CS2 giocata dopo esserti verificato: **+15** se vinci, **−9** se perdi
 • La classifica si azzera il 1° di ogni mese
 • I vincitori vengono annunciati qui e taggati
-• **Referral:** porta un amico, e quando avrà giocato 3 partite ricevi **+5 punti** (massimo 5 amici al mese; il suo account FACEIT deve avere almeno 30 partite)
 • Partecipare è gratis. Account condivisi, smurf o boosting portano all'esclusione
 
 Lo staff contatta i vincitori per la consegna dei premi."""

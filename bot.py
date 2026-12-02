@@ -47,12 +47,6 @@ tree = app_commands.CommandTree(client)
 
 WAIT = "wait"  # stats not ready yet
 LEAGUE_WIN, LEAGUE_LOSS = 15, -9
-# Referral rules
-REF_POINTS = 5            # points for the referrer
-REF_MATCHES = 3           # matches the new member must play after verifying
-REF_MIN_CAREER = 30       # FACEIT matches the new account must already have
-REF_MAX_MONTH = 5         # referrals that give points per referrer per month
-REF_WINDOW_DAYS = 7       # days after verifying to say who invited you
 
 
 async def build_report(guild_id: int, match_id: str):
@@ -119,7 +113,7 @@ async def build_report(guild_id: int, match_id: str):
     opponents = [p for p in everyone if p["team_id"] != our_team]
     return {
         "meta": {"map": m["map"], "opponents": [(p["player_id"], p["nickname"]) for p in opponents],
-                 "stacks": stacks, "played": [p["user_id"] for p in ours]},
+                 "stacks": stacks},
         "content": content,
         "file": discord.File(png, filename=f"match-{match_id}.png"),
         "view": view,
@@ -159,7 +153,6 @@ async def process_pending():
                 db.league_award(guild_id, st["key"], month, st["user_ids"], st["won"],
                                 LEAGUE_WIN if st["won"] else LEAGUE_LOSS)
             await channel.send(**report)
-            await count_referrals(guild_id, meta.get("played", []), channel)
             asyncio.create_task(watch_opponents(guild_id, match_id, meta))
             asyncio.create_task(_safe_leaderboard(guild_id))
             guild_obj = client.get_guild(guild_id)
@@ -253,7 +246,6 @@ async def on_faceit_verified(guild_id: int, user_id: int, player_id: str, nickna
         db.unlink(guild_id, owner)
         await refresh_member_level(guild_id, owner, None)
     db.link(guild_id, user_id, player_id, nickname)
-    db.mark_verified(guild_id, user_id, time.time())
     if db.last_seen(player_id) is None:
         try:
             recent = await faceit.recent_matches(player_id, limit=1)
@@ -280,8 +272,7 @@ async def on_faceit_verified(guild_id: int, user_id: int, player_id: str, nickna
     asyncio.create_task(_refresh_boards_soon(guild_id))
     if not cs2:
         return True, f"Ciao {nickname}! Verificato, ma il tuo account non ha ancora partite CS2 su FACEIT."
-    return True, (f"Ciao {nickname}! Sei verificato. Torna su Discord: il server è tutto tuo. 🎯 "
-                  f"Ti ha invitato qualcuno? Scrivi /invitato_da su Discord entro {REF_WINDOW_DAYS} giorni.")
+    return True, f"Ciao {nickname}! Sei verificato. Torna su Discord: il server è tutto tuo. 🎯"
 
 
 class LinkView(discord.ui.View):
@@ -314,79 +305,6 @@ async def scollega(inter: discord.Interaction, utente: discord.Member | None = N
     await inter.followup.send(
         f"{target.mention} è stato scollegato." if ok else f"{target.mention} non era collegato.", ephemeral=True
     )
-
-
-@tree.command(name="invitato_da", description="Dì chi ti ha invitato: riceve punti league quando avrai giocato qualche partita")
-@app_commands.describe(utente="Il membro che ti ha invitato")
-async def invitato_da(inter: discord.Interaction, utente: discord.Member):
-    gid, me = inter.guild_id, inter.user
-    my_player = db.player_of(gid, me.id)
-    if not my_player:
-        await inter.response.send_message("Prima verificati con FACEIT con `/collega`.", ephemeral=True)
-        return
-    if utente.id == me.id or utente.bot:
-        await inter.response.send_message("Non puoi indicare te stesso o un bot. 😄", ephemeral=True)
-        return
-    their_player = db.player_of(gid, utente.id)
-    if not their_player or their_player == my_player:
-        await inter.response.send_message(f"{utente.mention} non è un membro verificato.", ephemeral=True)
-        return
-    if db.referral_of(gid, my_player) or db.referred_by(gid, me.id):
-        await inter.response.send_message("Hai già indicato chi ti ha invitato.", ephemeral=True)
-        return
-    if db.referred_by(gid, utente.id) == me.id:
-        await inter.response.send_message("Non potete invitarvi a vicenda.", ephemeral=True)
-        return
-    ts = db.verified_time(gid, me.id)
-    if ts is None or time.time() - ts > REF_WINDOW_DAYS * 86400:
-        await inter.response.send_message(
-            f"Si può indicare chi ti ha invitato solo entro {REF_WINDOW_DAYS} giorni dalla verifica.", ephemeral=True)
-        return
-    await inter.response.defer(ephemeral=True)
-    try:
-        life = await faceit.lifetime_stats(my_player)
-        career = int(float(life.get("Matches") or 0))
-    except (FaceitError, ValueError, TypeError):
-        career = 0
-    if career < REF_MIN_CAREER:
-        await inter.followup.send(
-            f"Per il referral il tuo account FACEIT deve avere almeno {REF_MIN_CAREER} partite "
-            f"(ne ha {career}).", ephemeral=True)
-        return
-    db.add_referral(gid, my_player, me.id, utente.id, time.time())
-    await inter.followup.send(
-        f"Fatto! Quando avrai giocato **{REF_MATCHES} partite** FACEIT, {utente.mention} riceverà "
-        f"**+{REF_POINTS} punti** nella league. 🎁", ephemeral=True)
-
-
-async def count_referrals(guild_id: int, user_ids: list[int], channel):
-    """Each match a referred member plays counts; at REF_MATCHES the referrer gets the bonus."""
-    month = time.strftime("%Y-%m")
-    awarded = False
-    for uid in set(user_ids):
-        res = db.referral_count_matches(guild_id, uid)
-        if not res:
-            continue
-        referrer, matches = res
-        if matches < REF_MATCHES:
-            continue
-        if db.referrals_awarded(guild_id, referrer, month) >= REF_MAX_MONTH:
-            db.referral_close(guild_id, uid, "capped", month)
-            continue
-        db.referral_close(guild_id, uid, "awarded", month)
-        db.league_bonus(guild_id, month, referrer, REF_POINTS)
-        awarded = True
-        try:
-            await channel.send(f"🎁 <@{referrer}> ha portato <@{uid}> nella community: **+{REF_POINTS} punti** league!")
-        except discord.HTTPException:
-            pass
-    if awarded:
-        guild = client.get_guild(guild_id)
-        if guild:
-            try:
-                await update_league_board(guild)
-            except Exception:
-                log.exception("league board refresh after referral failed")
 
 
 @tree.command(name="ultima", description="Il referto della tua ultima partita FACEIT")
