@@ -821,7 +821,7 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
     def cid(n):
         return ch[n].id if n in ch else 0
     fmt = dict(name=name, rules=cid("regole"), verify=cid("verifica"), league=cid("league"), prizes=cid("premi"),
-               scout=cid("scout"), comandi=cid("comandi"))
+               scout=cid("scout"), comandi=cid("comandi"), compagni=cid("cerco-compagni"))
     profiles = {c[1]: c[2] for c in _layout_channels()}
     for cname, text in server_layout.CONTENT.items():
         if cname not in ch:

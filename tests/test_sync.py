@@ -96,7 +96,10 @@ async def main():
     # older server: #scout already holds a bot reply to /scout -> keep it, post and pin a new guide
     class Guild2(Guild): id = 2
     g2 = Guild2(); bot.client.get_guild = lambda i: g2
+    server_layout.CONTENT["benvenuto"] = server_layout.WELCOME   # the real welcome links #cerco-compagni
     await bot.sync_server(g2)
+    by2 = {c.name: c for c in g2.text_channels}
+    assert f"<#{by2['cerco-compagni'].id}>" in by2["benvenuto"].sent[0].content
     sc = next(c for c in g2.text_channels if c.name == "scout")
     MSGS.pop(sc.sent[0].id); sc.sent.clear()          # forget the guide: as if the server predates it
     bot.db.c.execute("DELETE FROM content_msgs WHERE channel_id=?", (sc.id,)); bot.db.c.commit()

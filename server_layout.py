@@ -65,7 +65,12 @@ La community italiana di **Counter-Strike 2** su **FACEIT**.
 1. Leggi le <#{rules}>
 2. Vai in <#{verify}>, clicca **Verificati con FACEIT** e accedi con il tuo account
 
-Da quel momento le tue partite contano da sole: classifica in <#{league}>, premi in <#{prizes}>. Buon game!"""
+**Dopo la verifica**
+• Cerca con chi giocare in <#{compagni}> e ritrovatevi nei vocali
+• Usa i comandi del bot in <#{comandi}>
+• Le tue partite contano da sole: classifica in <#{league}>, premi in <#{prizes}>
+
+Buon game!"""
 
 RULES = """# Regole di {name} 📜
 
@@ -130,7 +135,7 @@ Scrivi un messaggio così:
 Poi ci si trova in un vocale **Partita** e si gioca insieme!"""
 
 # First message posted when a channel is CREATED, then edited whenever the text changes.
-# {name}, {rules}, {verify}, {league}, {prizes}, {scout}, {comandi} are replaced with the
+# {name}, {rules}, {verify}, {league}, {prizes}, {scout}, {comandi}, {compagni} are replaced with the
 # community name and channel links. In rooms where members write, the bot also pins it.
 CONTENT = {
     "benvenuto": WELCOME,
