@@ -59,37 +59,32 @@ WELCOME = """# Benvenuto in {name} 🇮🇹
 
 La community italiana di **Counter-Strike 2** su **FACEIT**.
 
-🏆 **Ogni mese c'è la league:** ogni tua partita FACEIT vale punti, **+15** se vinci e **−9** se perdi. Chi chiude il mese in cima vince i **premi**.
+**Ogni mese c'è la league:** ogni tua partita FACEIT vale punti, **+15** se vinci e **−9** se perdi. Chi chiude il mese in cima vince i **premi**.
 
 **Per entrare**
 1. Leggi le <#{rules}>
 2. Vai in <#{verify}>, clicca **Verificati con FACEIT** e accedi con il tuo account
 
-Da quel momento le tue partite contano da sole: classifica in <#{league}>, premi in <#{prizes}>. Buon game! 🎯"""
+Da quel momento le tue partite contano da sole: classifica in <#{league}>, premi in <#{prizes}>. Buon game!"""
 
 RULES = """# Regole di {name} 📜
 
 1\\. **Rispetto** — il trash talk in partita ci sta; insulti personali, razzismo e discriminazioni no.
-
 2\\. **Niente cheat, boosting o account altrui** — ban immediato e definitivo.
-
 3\\. **Un solo account FACEIT a testa** — il tuo, verificato con il login.
-
 4\\. **Niente spam, pubblicità o link sospetti**
-
 5\\. **Niente contenuti NSFW**
+6\\. **Lo staff ha l'ultima parola** — per qualsiasi problema scrivi a un membro dello Staff.
 
-6\\. **Lo staff ha l'ultima parola** — per qualsiasi problema scrivi a un membro dello 🛡️ Staff.
-
-Verificandoti accetti queste regole. 🤝"""
+Verificandoti accetti queste regole."""
 
 VERIFY = """## Verificati per entrare 🔐
 Clicca il pulsante e accedi con il tuo **account FACEIT**. In pochi secondi:
 
-✅ entri nella community e vedi tutti i canali
-🔗 il tuo account FACEIT viene collegato: le tue partite contano per la league
-🏷️ il tuo nome nel server diventa il tuo nickname FACEIT
-🎨 ricevi il ruolo con il tuo livello FACEIT
+• entri nella community e vedi tutti i canali
+• il tuo account FACEIT viene collegato: le tue partite contano per la league
+• il tuo nome nel server diventa il tuo nickname FACEIT
+• ricevi il ruolo con il tuo livello FACEIT
 
 Verificandoti confermi di aver letto e accettato le <#{rules}>."""
 
@@ -97,7 +92,7 @@ PRIZES = """# 🎁 Premi della league
 
 A fine mese i primi tre della classifica in <#{league}> vincono i premi del mese.
 
-🥇🥈🥉 **Premi in arrivo:** li annunciamo qui a breve!
+**Premi in arrivo:** li annunciamo qui a breve!
 
 **Come funziona**
 • Conta ogni partita FACEIT CS2 giocata dopo esserti verificato: **+15** se vinci, **−9** se perdi
@@ -120,11 +115,11 @@ Se nella partita non c'è nessun membro verificato, vedi lo scout di entrambe le
 COMMANDS = """## 🤖 Comandi del bot
 Scrivi `/` qui sotto e scegli il comando:
 
-📊 `/ultima` — il referto della tua ultima partita FACEIT
-🏆 `/league` — la classifica della league del mese
-🔎 `/scout` — analizza gli avversari prima del veto (meglio in <#{scout}>)
-🔗 `/collega` — collega il tuo account FACEIT, se non l'hai già fatto in <#{verify}>
-❌ `/scollega` — scollega il tuo account: le tue partite smettono di contare per la league
+• `/ultima` — il referto della tua ultima partita FACEIT
+• `/league` — la classifica della league del mese
+• `/scout` — analizza gli avversari prima del veto (meglio in <#{scout}>)
+• `/collega` — collega il tuo account FACEIT, se non l'hai già fatto in <#{verify}>
+• `/scollega` — scollega il tuo account: le tue partite smettono di contare per la league
 
 Le classifiche si aggiornano da sole in <#{league}>, non serve chiederle qui."""
 
@@ -132,7 +127,7 @@ LFG = """## 🎮 Cerchi qualcuno con cui giocare?
 Scrivi un messaggio così:
 > **Livello:** 7 · **Ruolo:** entry / AWP / support · **Quando:** stasera dalle 21
 
-Poi ci si trova in un vocale 🔊 **Partita** e si gioca insieme! 🎯"""
+Poi ci si trova in un vocale **Partita** e si gioca insieme!"""
 
 # First message posted when a channel is CREATED, then edited whenever the text changes.
 # {name}, {rules}, {verify}, {league}, {prizes}, {scout}, {comandi} are replaced with the
