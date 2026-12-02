@@ -68,3 +68,8 @@ class DB:
             "SELECT user_id FROM links WHERE guild_id=? AND player_id=?", (guild_id, player_id)
         ).fetchone()
         return r[0] if r else None
+
+    def is_posted(self, guild_id, match_id) -> bool:
+        return self.c.execute(
+            "SELECT 1 FROM posted WHERE guild_id=? AND match_id=?", (guild_id, match_id)
+        ).fetchone() is not None

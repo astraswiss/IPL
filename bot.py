@@ -10,6 +10,7 @@ Commands:
 import asyncio
 import logging
 import os
+import time
 
 import discord
 from discord import app_commands
@@ -22,7 +23,9 @@ from faceit import Faceit, FaceitError, parse_stats
 load_dotenv()
 DISCORD_TOKEN = os.environ["DISCORD_TOKEN"]
 FACEIT_API_KEY = os.environ["FACEIT_API_KEY"]
-POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "180"))
+POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "120"))
+# FACEIT Rating often shows up some minutes after the match: wait for it up to this long.
+RATING_WAIT_SECONDS = int(os.environ.get("RATING_WAIT_MINUTES", "20")) * 60
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("bot")
@@ -35,16 +38,22 @@ client = discord.Client(intents=intents)
 tree = app_commands.CommandTree(client)
 
 
-async def build_report(guild_id: int, match_id: str) -> dict | None:
-    """Returns kwargs for channel.send(): text with mentions, the PNG card, a link button."""
+WAIT = "wait"  # stats or rating not ready yet
+
+
+async def build_report(guild_id: int, match_id: str, need_rating: bool = False):
+    """Returns kwargs for channel.send() (mentions, PNG card, link button),
+    WAIT if the data isn't ready yet, or None if there is nothing to post."""
     raw = await faceit.match_stats(match_id)
     m = parse_stats(raw)
     if not m:
-        return None
+        return WAIT
     linked = {pid: uid for uid, pid, _ in db.guild_links(guild_id)}
     ours = [dict(p, user_id=linked[pid], player_id=pid) for pid, p in m["players"].items() if pid in linked]
     if not ours:
         return None
+    if need_rating and any(p.get("rating") is None for p in ours):
+        return WAIT
 
     # If linked players are on both teams, report from the first one's perspective.
     won = ours[0]["won"]
@@ -72,18 +81,33 @@ async def build_report(guild_id: int, match_id: str) -> dict | None:
     }
 
 
-async def post_report(guild_id: int, match_id: str):
-    channel_id = db.channel(guild_id)
-    if not channel_id:
-        return
-    channel = client.get_channel(channel_id)
-    if channel is None:
-        return
-    if not db.mark_posted(guild_id, match_id):
-        return  # already posted (e.g. several members in the same match)
-    report = await build_report(guild_id, match_id)
-    if report:
-        await channel.send(**report)
+# (guild_id, match_id) -> time first seen. Matches waiting for stats/rating before posting.
+pending: dict[tuple[int, str], float] = {}
+
+
+async def process_pending():
+    now = time.time()
+    for key, first_seen in list(pending.items()):
+        guild_id, match_id = key
+        waited = now - first_seen
+        channel_id = db.channel(guild_id)
+        channel = client.get_channel(channel_id) if channel_id else None
+        if channel is None or db.is_posted(guild_id, match_id):
+            pending.pop(key, None)
+            continue
+        try:
+            report = await build_report(guild_id, match_id, need_rating=waited < RATING_WAIT_SECONDS)
+        except FaceitError as ex:
+            log.warning("stats failed %s: %s", match_id, ex)
+            continue
+        if report == WAIT:
+            if waited > RATING_WAIT_SECONDS * 2:
+                log.warning("giving up on %s: stats never arrived", match_id)
+                pending.pop(key, None)
+            continue
+        pending.pop(key, None)
+        if report and db.mark_posted(guild_id, match_id):
+            await channel.send(**report)
 
 
 @tasks.loop(seconds=POLL_SECONDS)
@@ -108,11 +132,12 @@ async def poll():
             continue  # first run for this player: don't spam old matches
         for match_id in reversed(new):
             for guild_id in db.guilds_for_player(player_id):
-                try:
-                    await post_report(guild_id, match_id)
-                except Exception:
-                    log.exception("report failed %s %s", guild_id, match_id)
+                pending.setdefault((guild_id, match_id), time.time())
         await asyncio.sleep(0.3)  # gentle on rate limits
+    try:
+        await process_pending()
+    except Exception:
+        log.exception("processing pending reports failed")
 
 
 @poll.before_loop
@@ -225,7 +250,7 @@ async def last(inter: discord.Interaction):
         await inter.followup.send("No matches found.")
         return
     report = await build_report(inter.guild_id, recent[0]["match_id"])
-    if report:
+    if report and report != WAIT:
         await inter.followup.send(**report)
     else:
         await inter.followup.send("Stats not available yet.")

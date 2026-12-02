@@ -38,7 +38,7 @@ cd ~/faceit-bot && git pull && sudo systemctl restart faceit-bot
 - `/unlink`: unlink yourself (admins: `/unlink @user`)
 - `/last`: report of your latest match right away (good for testing)
 
-The bot checks for new matches every 3 minutes (`POLL_SECONDS`). A FACEIT account can only be linked to one member per server.
+The bot checks for new matches every 2 minutes (`POLL_SECONDS`) and waits up to 20 minutes (`RATING_WAIT_MINUTES`) for the FACEIT Rating before posting; after that it posts the card without it. A FACEIT account can only be linked to one member per server.
 
 ## Auto-update
 
