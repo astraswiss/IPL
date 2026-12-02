@@ -59,7 +59,7 @@ WELCOME = """# Benvenuto in {name} 🇮🇹
 
 La community italiana di **Counter-Strike 2** su **FACEIT**.
 
-**Ogni mese c'è la league:** ogni tua partita FACEIT vale punti, **+15** se vinci e **−9** se perdi. Chi chiude il mese in cima vince i **premi**.
+**Ogni mese c'è la league:** ogni tua partita FACEIT vale punti, **+15** se vinci e **−9** se perdi, senza mai scendere sotto lo 0. Chi chiude il mese in cima vince i **premi**.
 
 **Per entrare**
 1. Leggi le <#{rules}>
@@ -100,7 +100,7 @@ A fine mese i primi tre della classifica in <#{league}> vincono i premi del mese
 **Premi in arrivo:** li annunciamo qui a breve!
 
 **Come funziona**
-• Conta ogni partita FACEIT CS2 giocata dopo esserti verificato: **+15** se vinci, **−9** se perdi
+• Conta ogni partita FACEIT CS2 giocata dopo esserti verificato: **+15** se vinci, **−9** se perdi. I punti non scendono mai sotto lo 0
 • La classifica si azzera il 1° di ogni mese
 • I vincitori vengono annunciati qui e taggati
 • Partecipare è gratis. Account condivisi, smurf o boosting portano all'esclusione

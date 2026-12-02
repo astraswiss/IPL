@@ -16,6 +16,10 @@ class DB:
     def __init__(self, path: str = "bot.db"):
         self.c = sqlite3.connect(path)
         self.c.executescript(SCHEMA)
+        # League points never go below 0 (rule from 2 Dec 2026); fix rows saved before it.
+        self._ensure_league()
+        self.c.execute("UPDATE league SET points=0 WHERE points<0")
+        self.c.commit()
 
     def link(self, guild_id, user_id, player_id, nickname):
         self.c.execute(
@@ -171,7 +175,7 @@ class DB:
             self.c.execute("INSERT OR IGNORE INTO league (guild_id, month, user_id) VALUES (?,?,?)",
                            (guild_id, month, uid))
             self.c.execute(
-                "UPDATE league SET points=points+?, wins=wins+?, losses=losses+? "
+                "UPDATE league SET points=MAX(0, points+?), wins=wins+?, losses=losses+? "
                 "WHERE guild_id=? AND month=? AND user_id=?",
                 (points, int(won), int(not won), guild_id, month, uid),
             )
@@ -239,10 +243,10 @@ class DB:
         return r[0] if r else None
 
     def league_bonus(self, guild_id, month, user_id, points):
-        """Staff correction: add (or remove, if negative) points without touching wins/losses."""
+        """Staff correction: add (or remove, if negative) points without touching wins/losses. Never below 0."""
         self._ensure_league()
         self.c.execute("INSERT OR IGNORE INTO league (guild_id, month, user_id) VALUES (?,?,?)", (guild_id, month, user_id))
-        self.c.execute("UPDATE league SET points=points+? WHERE guild_id=? AND month=? AND user_id=?",
+        self.c.execute("UPDATE league SET points=MAX(0, points+?) WHERE guild_id=? AND month=? AND user_id=?",
                        (points, guild_id, month, user_id))
         self.c.commit()
 

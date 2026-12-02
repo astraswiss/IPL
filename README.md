@@ -56,7 +56,7 @@ Dopo il login il membro riceve il ruolo ✅ Membro, il suo account FACEIT viene 
 ## Come funziona
 
 - Il bot controlla le partite nuove ogni 2 minuti e pubblica il referto in #partite.
-- Ogni partita di un membro verificato vale **+15** se vinta, **−9** se persa. Il 1° del mese il bot annuncia i primi 3 in #premi e la league riparte da zero.
+- Ogni partita di un membro verificato vale **+15** se vinta, **−9** se persa, senza mai scendere sotto lo 0. Il 1° del mese il bot annuncia i primi 3 in #premi e la league riparte da zero.
 - **SMURF?** compare solo se tutte queste condizioni sono vere: al massimo 100 partite FACEIT, livello 8+, almeno 60% di vittorie, K/D medio almeno 1.30 e K/D almeno 1.40 in quella partita.
 - Ogni 6 ore il bot ricontrolla gli avversari degli ultimi 14 giorni e annuncia chi ha ricevuto un nuovo ban da FACEIT.
 
