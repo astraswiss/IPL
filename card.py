@@ -55,56 +55,61 @@ TEAM_H = 56
 
 
 def render_card(match: dict, teams: list[dict], mvp_nick: str | None) -> io.BytesIO:
-    """match: {map, score, won}; teams: [{score, players}] with our team first.
+    """IPL-style match report. match: {map, score, won, league (points or None)}; teams: [{score, players}] with our team first.
     Players: nickname/kills/deaths/assists/kd/adr/hs, optional badges and linked=True."""
+    row_h, team_h, head_h = 68, 58, 280
     n_rows = sum(len(t["players"]) for t in teams)
-    h = HEADER_H + COLS_H + TEAM_H * len(teams) + ROW_H * n_rows + 16 * (len(teams) - 1) + FOOT_H + PAD
-    img = Image.new("RGB", (W, h), BG)
+    h = head_h + 50 + team_h * len(teams) + row_h * n_rows + 18 * (len(teams) - 1) + 120
+    img = Image.new("RGB", (W, h), B_BG)
     d = ImageDraw.Draw(img)
-    accent = WIN if match["won"] else LOSS
+    accent = B_GREEN if match["won"] else LOSS
 
-    # Header: accent bar, result, map, score
-    d.rectangle([0, 0, W, 10], fill=accent)
-    d.text((PAD, 44), "VITTORIA" if match["won"] else "SCONFITTA", font=_font("InterDisplay-Black.otf", 72), fill=accent)
-    d.text((PAD, 132), match["map"].upper(), font=_font("InterDisplay-Bold.otf", 34), fill=MUTED)
+    # Header: stripes, IPL, result, map, big score
+    for x in range(760, W + 400, 46):
+        d.line([(x, 250), (x + 160, 0)], fill=B_PANEL, width=14)
+    d.text((PAD, 66), "IPL", font=_bs(48), fill=B_GREEN, anchor="lm")
+    d.text((PAD - 4, 160), "VITTORIA" if match["won"] else "SCONFITTA", font=_bs(124), fill=accent, anchor="lm")
+    mf = _bs(36)
+    d.text((PAD, 242), match["map"].upper(), font=mf, fill=B_MUTED, anchor="lm")
+    if match.get("league") is not None:                     # league points of our team
+        lx = PAD + d.textlength(match["map"].upper(), font=mf) + 22
+        label = f"{match['league']:+d} PUNTI LEAGUE".replace("-", "−")
+        lw = d.textlength(label, font=_bs(28)) + 32
+        d.rounded_rectangle([lx, 242 - 22, lx + lw, 242 + 22], radius=11, fill=accent)
+        d.text((lx + lw / 2, 242), label, font=_bs(28), fill=B_BG, anchor="mm")
     score = match["score"].replace(" ", "").replace("/", " : ")
-    sf = _font("InterDisplay-Black.otf", 96)
-    sw = d.textlength(score, font=sf)
-    d.text((W - PAD - sw, 40), score, font=sf, fill=TEXT)
+    d.text((W - PAD, 160), score, font=_bs(140), fill=B_TEXT, anchor="rm")
 
     # Column headers
-    xs = {"kda": 640, "kd": 810, "adr": 950, "hs": 1090}
-    cols = [("GIOCATORE", PAD + 24, "l"), ("K / D / A", xs["kda"], "c"),
-            ("K/D", xs["kd"], "c"), ("ADR", xs["adr"], "c"), ("HS%", xs["hs"], "c")]
-    y = HEADER_H
-    hf = _font("Inter-SemiBold.otf", 20)
-    for label, x, align in cols:
-        tw = d.textlength(label, font=hf)
-        d.text((x - tw / 2 if align == "c" else x, y + 10), label, font=hf, fill=MUTED)
-    y += COLS_H
+    xs = {"kda": 660, "kd": 830, "adr": 960, "hs": 1085}
+    y = head_h + 8
+    hf = _bs(24)
+    d.text((PAD + 24, y), "GIOCATORE", font=hf, fill=B_MUTED, anchor="la")
+    for label, key in [("K / D / A", "kda"), ("K/D", "kd"), ("ADR", "adr"), ("HS%", "hs")]:
+        d.text((xs[key], y), label, font=hf, fill=B_MUTED, anchor="ma")
+    y += 42
 
-    nf = _font("Inter-SemiBold.otf", 28)
-    vf = _font("Inter-Medium.otf", 28)
-    bf = _font("InterDisplay-Black.otf", 17)
-    tf = _font("InterDisplay-Black.otf", 22)
+    nf = _font("Inter-SemiBold.otf", 29)
+    vf = _bs(36)
+    bf = _bs(20)
     for ti, team in enumerate(teams):
         ours = ti == 0
         team_won = match["won"] if ours else not match["won"]
-        tcol = WIN if team_won else LOSS
+        tcol = B_GREEN if team_won else LOSS
         label = "LA TUA SQUADRA" if ours else "AVVERSARI"
-        d.rectangle([PAD, y + 14, PAD + 6, y + TEAM_H - 14], fill=tcol)
-        d.text((PAD + 20, y + TEAM_H / 2), f"{label}  ·  {team['score']}", font=tf, fill=tcol, anchor="lm")
-        y += TEAM_H
-        for i, p in enumerate(team["players"]):
+        d.rectangle([PAD, y + 15, PAD + 6, y + team_h - 15], fill=tcol)
+        d.text((PAD + 20, y + team_h / 2), f"{label}  ·  {team['score']}", font=_bs(30), fill=tcol, anchor="lm")
+        y += team_h
+        for p in team["players"]:
             linked = p.get("linked")
-            fill = (40, 45, 58) if linked else (PANEL if i % 2 == 0 else PANEL_ALT)
-            d.rounded_rectangle([PAD, y, W - PAD, y + ROW_H - 8], radius=12, fill=fill)
+            d.rounded_rectangle([PAD, y, W - PAD, y + row_h - 10], radius=14,
+                                fill=B_PANEL2 if linked else B_PANEL)
             if linked:
-                d.rounded_rectangle([PAD, y, PAD + 6, y + ROW_H - 8], radius=3, fill=ORANGE)
-            cy = y + (ROW_H - 8) / 2
+                d.rounded_rectangle([PAD, y, PAD + 7, y + row_h - 10], radius=3, fill=B_GREEN)
+            cy = y + (row_h - 10) / 2
             name = p["nickname"]
-            name_x = PAD + 24
-            d.text((name_x, cy), name, font=nf, fill=TEXT if linked else (200, 204, 214), anchor="lm")
+            name_x = PAD + 26
+            d.text((name_x, cy), name, font=nf, fill=B_TEXT if linked else (190, 210, 198), anchor="lm")
             tags = [("MVP", GOLD)] if mvp_nick and name == mvp_nick else []
             tags += p.get("badges", [])
             nx = name_x + d.textlength(name, font=nf) + 14
@@ -114,24 +119,24 @@ def render_card(match: dict, teams: list[dict], mvp_nick: str | None) -> io.Byte
                 if nx + bw > limit:
                     break
                 d.rounded_rectangle([nx, cy - 14, nx + bw, cy + 14], radius=7, fill=color)
-                d.text((nx + bw / 2, cy), blabel, font=bf, fill=BG, anchor="mm")
+                d.text((nx + bw / 2, cy), blabel, font=bf, fill=B_BG, anchor="mm")
                 nx += bw + 7
+            kd = p["kd"]
             values = [
-                (f"{p['kills']} / {p['deaths']} / {p['assists']}", xs["kda"], TEXT),
-                (f"{p['kd']:.2f}", xs["kd"], _kd_color(p["kd"])),
-                (f"{p['adr']:.0f}", xs["adr"], TEXT),
-                (f"{p['hs']}%", xs["hs"], TEXT),
+                (f"{p['kills']} / {p['deaths']} / {p['assists']}", xs["kda"], B_TEXT),
+                (f"{kd:.2f}", xs["kd"], B_GREEN if kd >= 1.2 else (LOSS if kd < 0.8 else B_TEXT)),
+                (f"{p['adr']:.0f}", xs["adr"], B_TEXT),
+                (f"{p['hs']}%", xs["hs"], B_TEXT),
             ]
             for text, x, color in values:
                 d.text((x, cy), text, font=vf, fill=color, anchor="mm")
-            y += ROW_H
-        y += 16
+            y += row_h
+        y += 18
 
     # Footer
-    ff = _font("Inter-Medium.otf", 20)
-    fx = _faceit_mark(img, PAD, h - PAD - 10, 26)
-    d.text((fx, h - PAD - 10), "FACEIT · CS2", font=ff, fill=MUTED, anchor="lm")
-    d.rectangle([W - PAD - 60, h - PAD - 13, W - PAD, h - PAD - 7], fill=ORANGE)
+    fx = _faceit_mark(img, PAD, h - 50, 28)
+    d.text((fx, h - 50), "FACEIT · CS2", font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="lm")
+    d.rectangle([0, h - 10, W, h], fill=accent)
 
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)

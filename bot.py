@@ -87,7 +87,24 @@ async def build_report(guild_id: int, match_id: str):
     won = ours[0]["won"]
     mvp = max(everyone, key=lambda p: p["adr"] + p["kd"] * 30 + p["mvps"] * 3)["nickname"]
     score = " / ".join(str(t["score"]) for t in teams)
-    png = render_card({"map": m["map"], "score": score, "won": won}, teams, mvp)
+    # Stacks: server members playing together in the same team earn league points
+    stacks = []
+    need = db.min_stack(guild_id)
+    league_text = ""
+    our_points = None
+    for tid in m["teams"]:
+        members = [p for p in everyone if p["team_id"] == tid and p["linked"]]
+        if members and len(members) >= need:
+            won_t = members[0]["won"]
+            stacks.append({"key": f"{match_id}:{tid}", "won": won_t,
+                           "user_ids": [linked[p["player_id"]] for p in members]})
+            pts = LEAGUE_WIN if won_t else LEAGUE_LOSS
+            if tid == our_team:
+                our_points = pts          # shown on the image
+            else:                         # members on the other team too: say it in text
+                who = ", ".join(p["nickname"] for p in members)
+                league_text += f"\n🏅 League: **{pts:+d}** punti per {who}"
+    png = render_card({"map": m["map"], "score": score, "won": won, "league": our_points}, teams, mvp)
 
     view = discord.ui.View()
     view.add_item(discord.ui.Button(
@@ -101,18 +118,7 @@ async def build_report(guild_id: int, match_id: str):
             f"livello {ev['level']}, {ev['winrate']:.0f}% di vittorie, K/D medio {ev['avg_kd']:.2f} "
             f"(in questa partita {ev['match_kd']:.2f}) · <https://www.faceit.com/it/players/{p['nickname']}>"
         )
-    # Stacks: server members playing together in the same team earn league points
-    stacks = []
-    need = db.min_stack(guild_id)
-    for tid in m["teams"]:
-        members = [p for p in everyone if p["team_id"] == tid and p["linked"]]
-        if members and len(members) >= need:
-            won_t = members[0]["won"]
-            stacks.append({"key": f"{match_id}:{tid}", "won": won_t,
-                           "user_ids": [linked[p["player_id"]] for p in members]})
-            pts = LEAGUE_WIN if won_t else LEAGUE_LOSS
-            who = ", ".join(p["nickname"] for p in members)
-            content += f"\n🏅 League: **{pts:+d}** punti per {who}"
+    content += league_text
     opponents = [p for p in everyone if p["team_id"] != our_team]
     return {
         "meta": {"map": m["map"], "opponents": [(p["player_id"], p["nickname"]) for p in opponents],
