@@ -9,6 +9,7 @@ Commands:
   /setupserver       (admin) wipe and rebuild the whole server
 """
 import asyncio
+import hashlib
 import logging
 import os
 import time
@@ -816,14 +817,44 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
     known = {_slug(c[1], c[4]) for c in _layout_channels()} | {c[0] for c in server_layout.LAYOUT}
     report["extra"] = [c.name for c in guild.channels if c.name not in known]
 
-    # First messages in newly created channels
+    # Bot-written content (welcome, rules, ...): posted once, then edited whenever the text changes
     def cid(n):
         return ch[n].id if n in ch else 0
     fmt = dict(name=name, rules=cid("regole"), verify=cid("verifica"), league=cid("league"), prizes=cid("premi"))
     for cname, text in server_layout.CONTENT.items():
-        if cname in fresh:
-            view = VerifyView() if cname == "verifica" else None
-            await ch[cname].send(text.format(**fmt), **({"view": view} if view else {}))
+        if cname not in ch:
+            continue
+        chan = ch[cname]
+        body = text.format(**fmt)
+        h = hashlib.sha1(body.encode()).hexdigest()
+        view = VerifyView() if cname == "verifica" else None
+        rec = db.content_msg(guild.id, chan.id)
+        msg = None
+        if rec:
+            if rec[1] == h:
+                continue
+            try:
+                msg = await chan.fetch_message(rec[0])
+            except discord.NotFound:
+                msg = None
+        elif cname not in fresh:
+            # Server made before content tracking: adopt the bot's own first message in the channel
+            try:
+                async for m in chan.history(limit=20, oldest_first=True):
+                    if m.author.id == client.user.id and m.content:
+                        msg = m
+                        break
+            except (discord.HTTPException, AttributeError):
+                msg = None
+        if msg is not None:
+            if msg.content != body:
+                await msg.edit(content=body, **({"view": view} if view else {}))
+                report["fixed"].append(f"testo #{cname}")
+        else:
+            msg = await chan.send(body, **({"view": view} if view else {}))
+            if cname not in fresh:
+                report["created"].append(f"testo #{cname}")
+        db.set_content_msg(guild.id, chan.id, msg.id, h)
 
     # Features wired to the layout channels
     if "partite" in ch:

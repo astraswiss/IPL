@@ -275,3 +275,18 @@ class DB:
         self._ensure_lb()
         self.c.execute("DELETE FROM leaderboards WHERE guild_id=?", (guild_id,))
         self.c.commit()
+
+    # --- bot-owned content messages (welcome, rules, ...) kept in sync with the layout ---
+    def _ensure_content(self):
+        self.c.execute("CREATE TABLE IF NOT EXISTS content_msgs (guild_id INTEGER, channel_id INTEGER, "
+                       "message_id INTEGER, hash TEXT, PRIMARY KEY (guild_id, channel_id))")
+
+    def content_msg(self, guild_id, channel_id) -> tuple | None:
+        self._ensure_content()
+        return self.c.execute("SELECT message_id, hash FROM content_msgs WHERE guild_id=? AND channel_id=?",
+                              (guild_id, channel_id)).fetchone()
+
+    def set_content_msg(self, guild_id, channel_id, message_id, h):
+        self._ensure_content()
+        self.c.execute("INSERT OR REPLACE INTO content_msgs VALUES (?,?,?,?)", (guild_id, channel_id, message_id, h))
+        self.c.commit()

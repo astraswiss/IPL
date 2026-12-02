@@ -26,12 +26,14 @@ Bot Discord della community **IPL – Italian Pro League** (CS2 su FACEIT). Gira
 
 Comandi Discord: `/collega`, `/scollega`, `/ultima`, `/scout`, `/league`, `/punti` (staff), `/sincronizza` (admin: applica il layout senza cancellare), `/setupserver` (admin: **cancella tutti i canali** e ricostruisce il server).
 
-## Aggiungere stanze o ruoli
+## Aggiungere stanze o ruoli, cambiare i testi
+
+Esempi di richieste del proprietario: "cambia il testo di benvenuto", "mi serve una stanza referral dove scrive solo lo staff", "aggiungi un vocale". Si fanno tutte in `server_layout.py`, poi test e push.
 
 Non crearli a mano su Discord: aggiungili in `server_layout.py`.
 - Stanza di testo: una riga in `LAYOUT`, es. `("eventi", "members_ro", "Tornei e serate")`.
 - Stanza vocale: `("Lobby", "members", None, "voice")`.
-- Primo messaggio della stanza: una voce in `CONTENT` (`{name}`, `{rules}`, `{verify}`, `{league}`, `{prizes}` vengono sostituiti).
+- Testo fisso della stanza (benvenuto, regole, premi…): una voce in `CONTENT` (`{name}`, `{rules}`, `{verify}`, `{league}`, `{prizes}` vengono sostituiti). Se il testo cambia, il bot **modifica il suo messaggio** nella stanza invece di scriverne uno nuovo.
 - Ruolo: una voce in `ROLES`.
 - Profili di permesso: `public_ro`, `verify`, `members_ro` (scrive solo staff), `bot_ro` (scrive solo il bot), `members`, `staff`. Se ne serve uno nuovo, aggiungilo in `_overwrites()` in `bot.py`.
 

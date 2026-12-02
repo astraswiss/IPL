@@ -6,9 +6,13 @@ os.environ.update(DISCORD_TOKEN="x", FACEIT_API_KEY="y", DB_PATH="/tmp/test_sync
 if os.path.exists("/tmp/test_sync.db"): os.remove("/tmp/test_sync.db")
 import bot, discord, server_layout
 ids = itertools.count(1000); CH = {}
+MSGS = {}
+class Author: id = 1
 class Msg:
-    def __init__(s): s.id = next(ids)
-    async def edit(s, **k): pass
+    def __init__(s, content=""):
+        s.id = next(ids); s.content = content; s.author = Author(); MSGS[s.id] = s
+    async def edit(s, content=None, **k):
+        if content is not None: s.content = content
 class Colour:
     def __init__(s, v): s.value = v
 class Role:
@@ -22,8 +26,11 @@ class Chan:
     def __init__(s, name, g, kind, cat=None, ow=None, topic=None):
         s.name=name; s.id=next(ids); s.g=g; s.kind=kind; s.category_id=cat.id if cat else None
         s.overwrites=ow or {}; s.topic=topic; s.sent=[]; s.edits=0; CH[s.id]=s
-    async def send(s, content=None, view=None, **k): s.sent.append((content or "")[:30]); return Msg()
-    async def fetch_message(s, mid): return Msg()
+    async def send(s, content=None, view=None, **k):
+        m = Msg(content or ""); s.sent.append(m); return m
+    async def fetch_message(s, mid):
+        if mid in MSGS: return MSGS[mid]
+        raise discord.NotFound(type("R", (), {"status": 404, "reason": "x"})(), "gone")
     async def delete(s, reason=None): s.g.channels.remove(s); CH.pop(s.id, None)
     async def edit(s, category=None, overwrites=None, topic=None, reason=None):
         s.edits += 1
@@ -58,6 +65,7 @@ class Guild:
 g = Guild(); u = User()
 bot.client.get_channel = lambda i: CH.get(i)
 bot.client.get_guild = lambda i: g
+bot.client._connection.user = type("U", (), {"id": 1})()
 async def main():
     await bot.rebuild_server(g, u, "IPL")
     n0 = len(g.channels); print("after rebuild:", n0, "channels, general gone:", all(c.name != "general" for c in g.channels))
@@ -70,4 +78,9 @@ async def main():
     assert any(c.name == "eventi" for c in g.text_channels) and any(c.name == "Lobby" for c in g.voice_channels)
     assert any(c.name == "random-stuff" for c in g.channels), "sync must never delete"
     r = await bot.sync_server(g); print("third sync:", bot._report_text(r))
+    # change the welcome text in the layout: the existing message must be edited, not duplicated
+    server_layout.CONTENT["benvenuto"] = "# Nuovo benvenuto in {name}!"
+    r = await bot.sync_server(g); print("after text change:", bot._report_text(r))
+    welcome = next(c for c in g.text_channels if c.name == "benvenuto")
+    assert len(welcome.sent) == 1 and welcome.sent[0].content == "# Nuovo benvenuto in IPL!", welcome.sent
 asyncio.run(main())
