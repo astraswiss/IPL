@@ -73,3 +73,25 @@ class DB:
         return self.c.execute(
             "SELECT 1 FROM posted WHERE guild_id=? AND match_id=?", (guild_id, match_id)
         ).fetchone() is not None
+
+    # --- level roles ---
+    def _ensure_settings(self):
+        self.c.execute(
+            "CREATE TABLE IF NOT EXISTS settings (guild_id INTEGER PRIMARY KEY, level_roles INTEGER DEFAULT 0)"
+        )
+
+    def set_level_roles(self, guild_id, enabled: bool):
+        self._ensure_settings()
+        self.c.execute(
+            "INSERT INTO settings (guild_id, level_roles) VALUES (?, ?) "
+            "ON CONFLICT(guild_id) DO UPDATE SET level_roles=excluded.level_roles",
+            (guild_id, int(enabled)),
+        )
+        self.c.commit()
+
+    def level_roles_guilds(self) -> list[int]:
+        self._ensure_settings()
+        return [r[0] for r in self.c.execute("SELECT guild_id FROM settings WHERE level_roles=1")]
+
+    def level_roles_enabled(self, guild_id) -> bool:
+        return guild_id in self.level_roles_guilds()

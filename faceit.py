@@ -32,6 +32,9 @@ class Faceit:
     async def player_by_nickname(self, nickname: str) -> dict | None:
         return await self._get("/players", {"nickname": nickname, "game": "cs2"})
 
+    async def player_by_id(self, player_id: str) -> dict | None:
+        return await self._get(f"/players/{player_id}")
+
     async def recent_matches(self, player_id: str, limit: int = 5) -> list[dict]:
         data = await self._get(
             f"/players/{player_id}/history", {"game": "cs2", "offset": 0, "limit": limit}

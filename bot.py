@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 from badges import badges_for
 from card import render_card
 from db import DB
+from roles import apply_level, ensure_roles, role_name
 from faceit import Faceit, FaceitError, parse_stats
 load_dotenv()
 DISCORD_TOKEN = os.environ["DISCORD_TOKEN"]
@@ -172,6 +173,7 @@ async def do_link(guild_id: int, user_id: int, nickname: str) -> str:
         if recent:
             db.set_last_seen(pid, recent[0]["match_id"])
     cs2 = player["games"]["cs2"]
+    await refresh_member_level(guild_id, user_id, cs2.get("skill_level"))
     msg = f"Linked to **{player['nickname']}** (level {cs2.get('skill_level')}, {cs2.get('faceit_elo')} elo)."
     if not db.channel(guild_id):
         msg += "\nAn admin still needs to pick the report channel with `/channel`."
@@ -218,8 +220,11 @@ async def unlink(inter: discord.Interaction, user: discord.Member | None = None)
     if target.id != inter.user.id and not inter.user.guild_permissions.manage_guild:
         await inter.response.send_message("Only admins can unlink other users.", ephemeral=True)
         return
+    await inter.response.defer(ephemeral=True)
     ok = db.unlink(inter.guild_id, target.id)
-    await inter.response.send_message(
+    if ok:
+        await refresh_member_level(inter.guild_id, target.id, None)
+    await inter.followup.send(
         f"{target.mention} unlinked." if ok else f"{target.mention} was not linked.", ephemeral=True
     )
 
@@ -265,6 +270,100 @@ async def last(inter: discord.Interaction):
         await inter.followup.send("Stats not available yet.")
 
 
+async def refresh_member_level(guild_id: int, user_id: int, level: int | None):
+    """Update one member's level role right away (after /link or /unlink)."""
+    if not db.level_roles_enabled(guild_id):
+        return
+    guild = client.get_guild(guild_id)
+    if guild is None:
+        return
+    try:
+        member = guild.get_member(user_id) or await guild.fetch_member(user_id)
+        await apply_level(guild, member, level, await ensure_roles(guild))
+    except (discord.HTTPException, discord.NotFound) as ex:
+        log.warning("level role update failed for %s in %s: %s", user_id, guild_id, ex)
+
+
+async def sync_guild_levels(guild: discord.Guild, levels_cache: dict | None = None):
+    """Make every linked member's level role match their current FACEIT level."""
+    if levels_cache is None:
+        levels_cache = {}
+    roles = await ensure_roles(guild)
+    for user_id, player_id, _ in db.guild_links(guild.id):
+        if player_id not in levels_cache:
+            try:
+                player = await faceit.player_by_id(player_id)
+            except FaceitError as ex:
+                log.warning("level lookup failed %s: %s", player_id, ex)
+                continue
+            levels_cache[player_id] = ((player or {}).get("games") or {}).get("cs2", {}).get("skill_level")
+        try:
+            member = guild.get_member(user_id) or await guild.fetch_member(user_id)
+        except discord.NotFound:
+            continue
+        await apply_level(guild, member, levels_cache[player_id], roles)
+
+
+@tasks.loop(minutes=10)
+async def level_sync():
+    cache: dict = {}
+    for guild_id in db.level_roles_guilds():
+        guild = client.get_guild(guild_id)
+        if guild is None:
+            continue
+        try:
+            await sync_guild_levels(guild, cache)
+        except discord.Forbidden:
+            log.warning("missing permissions for level roles in %s", guild_id)
+        except Exception:
+            log.exception("level sync failed in %s", guild_id)
+
+
+@level_sync.before_loop
+async def before_level_sync():
+    await client.wait_until_ready()
+
+
+@tree.command(name="levelroles", description="Turn automatic FACEIT level roles on or off")
+@app_commands.describe(enabled="On: members get a 'FACEIT Level X' role that updates automatically")
+@app_commands.default_permissions(manage_guild=True)
+async def levelroles(inter: discord.Interaction, enabled: bool):
+    await inter.response.defer(ephemeral=True)
+    guild = inter.guild
+    if not enabled:
+        db.set_level_roles(guild.id, False)
+        removed = 0
+        for level in range(1, 11):
+            role = discord.utils.get(guild.roles, name=role_name(level))
+            if role:
+                try:
+                    await role.delete(reason="FACEIT level roles turned off")
+                    removed += 1
+                except discord.HTTPException:
+                    pass
+        await inter.followup.send(f"Level roles turned off ({removed} roles removed).", ephemeral=True)
+        return
+    if not guild.me.guild_permissions.manage_roles:
+        await inter.followup.send(
+            "I need the **Manage Roles** permission. Give it to my role in Server Settings → Roles, then try again.",
+            ephemeral=True,
+        )
+        return
+    db.set_level_roles(guild.id, True)
+    try:
+        await sync_guild_levels(guild)
+    except discord.Forbidden:
+        await inter.followup.send(
+            "I can't assign the roles: move my role **above** the 'FACEIT Level' roles "
+            "in Server Settings → Roles, then run this again.", ephemeral=True,
+        )
+        return
+    await inter.followup.send(
+        "Level roles on. 🎨 Every linked member now has a **FACEIT Level X** role, updated every 10 minutes.",
+        ephemeral=True,
+    )
+
+
 async def setup_hook():
     client.add_view(LinkView())
 
@@ -277,6 +376,8 @@ async def on_ready():
     await tree.sync()
     if not poll.is_running():
         poll.start()
+    if not level_sync.is_running():
+        level_sync.start()
     log.info("Online as %s in %d servers", client.user, len(client.guilds))
 
 
