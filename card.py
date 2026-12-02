@@ -394,7 +394,7 @@ BRONZE = (205, 127, 50)
 
 
 def render_prizes(month_label: str, days_left: int, prizes: list[dict], rows: list[dict],
-                  pictures: dict | None = None) -> io.BytesIO:
+                  pictures: dict | None = None, rules: list[str] | None = None) -> io.BytesIO:
     """Podium of the month's prizes. prizes: [{place, weapon, skin, wear}] (places 1-3);
     rows: league rows (best first) to show who would win right now; pictures: place -> RGBA image."""
     pictures = pictures or {}
@@ -405,7 +405,10 @@ def render_prizes(month_label: str, days_left: int, prizes: list[dict], rows: li
     card_h = 520
     lift = {1: 0, 2: 50, 3: 80}                       # podium effect: 1st highest
     top = head_h + 24
-    h = top + card_h + max(lift.values()) + 110
+    rules = rules or []
+    rule_font = _font("Inter-Medium.otf", 25)
+    rules_h = (90 + 50 * len(rules) + 30) if rules else 0
+    h = top + card_h + max(lift.values()) + 40 + rules_h + 90
     img = Image.new("RGB", (W, h), B_BG)
     d = ImageDraw.Draw(img)
     for x in range(760, W + 400, 46):
@@ -452,8 +455,19 @@ def render_prizes(month_label: str, days_left: int, prizes: list[dict], rows: li
             who, wcol = "posto libero", B_MUTED
         d.text((cx, hy), _fit(d, who, hold_font, col_w - 70), font=hold_font, fill=wcol, anchor="mm")
 
-    d.text((PAD, h - 50), "Premi in skin CS2 · li consegna lo staff dopo l'annuncio del 1° del mese",
-           font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="lm")
+    if rules:
+        ry = top + card_h + max(lift.values()) + 40
+        d.rounded_rectangle([PAD, ry, W - PAD, ry + rules_h], radius=20, fill=B_PANEL)
+        d.text((PAD + 32, ry + 48), "COME FUNZIONA", font=_bs(38), fill=B_TEXT, anchor="lm")
+        ly = ry + 106
+        for line in rules:
+            d.ellipse([PAD + 34, ly - 6, PAD + 46, ly + 6], fill=B_GREEN)
+            d.text((PAD + 64, ly), _fit(d, line, rule_font, W - 2 * PAD - 96), font=rule_font, fill=B_TEXT, anchor="lm")
+            ly += 50
+
+    fx = _faceit_mark(img, PAD, h - 50, 28)
+    d.text((fx, h - 50), "FACEIT · CS2 · si aggiorna da sola", font=_font("Inter-Medium.otf", 22),
+           fill=B_MUTED, anchor="lm")
     d.rectangle([0, h - 10, W, h], fill=B_GREEN)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)

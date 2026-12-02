@@ -94,7 +94,7 @@ Clicca il pulsante e accedi con il tuo **account FACEIT**. In pochi secondi:
 
 Verificandoti confermi di aver letto e accettato le <#{rules}>."""
 
-# Prizes of the month, shown as a podium image under the #premi text (pictures in prizes/<place>.png).
+# Prizes of the month, shown as a podium image in #premi (pictures in prizes/<place>.png).
 # To change a prize: edit the line and replace the picture (official item image, transparent PNG).
 PRIZE_LIST = [
     {"place": 1, "weapon": "AWP", "skin": "Asiimov", "wear": "Field-Tested"},
@@ -102,17 +102,13 @@ PRIZE_LIST = [
     {"place": 3, "weapon": "AK-47", "skin": "Frontside Misty", "wear": "Field-Tested"},
 ]
 
-PRIZES = """# 🎁 Premi della league
-
-A fine mese i primi tre della classifica in <#{league}> vincono le skin qui sotto. L'immagine si aggiorna da sola e mostra chi è sul podio in questo momento.
-
-**Come funziona**
-• Conta ogni partita FACEIT CS2 giocata dopo esserti verificato: **+15** se vinci, **−9** se perdi. I punti non scendono mai sotto lo 0
-• La classifica si azzera il 1° di ogni mese
-• I vincitori vengono annunciati qui e taggati
-• Partecipare è gratis. Account condivisi, smurf o boosting portano all'esclusione
-
-Lo staff contatta i vincitori per la consegna dei premi."""
+# Rules printed inside the #premi image (the room has no text and no banner: everything is in the image)
+PRIZE_RULES = [
+    "Ogni partita FACEIT CS2 dopo la verifica: +15 se vinci, −9 se perdi, mai sotto lo 0",
+    "La classifica si azzera il 1° di ogni mese",
+    "I vincitori vengono annunciati qui e lo staff li contatta per i premi",
+    "Partecipare è gratis. Account condivisi, smurf o boosting portano all'esclusione",
+]
 
 
 SCOUT = """## 🔎 Come usare lo scout
@@ -149,7 +145,6 @@ CONTENT = {
     "benvenuto": WELCOME,
     "regole": RULES,
     "verifica": VERIFY,   # also gets the "Verificati con FACEIT" button
-    "premi": PRIZES,
     "cerco-compagni": LFG,
     "comandi": COMMANDS,
     "scout": SCOUT,
@@ -164,6 +159,5 @@ BANNERS = {
     "regole": "banners/regole.png",
     "verifica": "banners/verifica.png",
     "annunci": "banners/annunci.png",
-    "premi": "banners/premi.png",
     "partite": "banners/partite.png",
 }

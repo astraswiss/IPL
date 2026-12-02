@@ -654,9 +654,9 @@ async def update_prize_board(guild: discord.Guild):
     if not server_layout.PRIZE_LIST:
         return
     chan = discord.utils.get(guild.text_channels, name="premi")
-    rec = db.content_msg(guild.id, chan.id) if chan else None
-    if not rec:
+    if chan is None:
         return
+    rec = db.content_msg(guild.id, chan.id)
     month = time.strftime("%Y-%m")
     rows = league_rows(guild, month)
     days = days_left_in_month()
@@ -669,10 +669,22 @@ async def update_prize_board(guild: discord.Guild):
         path = os.path.join(PRIZE_DIR, f"{p['place']}.png")
         if os.path.exists(path):
             pictures[p["place"]] = Image.open(path).convert("RGBA")
-    png = await asyncio.to_thread(render_prizes, month_label(month), days, server_layout.PRIZE_LIST, rows, pictures)
+    png = await asyncio.to_thread(render_prizes, month_label(month), days, server_layout.PRIZE_LIST, rows,
+                                  pictures, server_layout.PRIZE_RULES)
     try:
-        msg = await chan.fetch_message(rec[0])
-        await msg.edit(attachments=[discord.File(png, filename="premi.png")])
+        msg = None
+        if rec:
+            try:
+                msg = await chan.fetch_message(rec[0])
+            except discord.NotFound:
+                msg = None
+        file = discord.File(png, filename="premi.png")
+        if msg is not None:
+            # image only: the old text (if any) goes away, everything is in the picture
+            await msg.edit(content=None, attachments=[file])
+        else:
+            msg = await chan.send(file=file)
+            db.set_content_msg(guild.id, chan.id, msg.id, "prize-board")
         prize_sig[guild.id] = sig
     except discord.HTTPException as ex:
         log.warning("could not update the #premi image: %s", ex)

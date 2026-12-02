@@ -7,11 +7,18 @@ import bot
 G = 1
 edits = []
 class Msg:
-    async def edit(self, attachments=None, **k):
+    id = 77
+    async def edit(self, content="keep", attachments=None, **k):
+        assert content is None, "the #premi message is image only"
         f = attachments[0]; data = f.fp.read(); edits.append((f.filename, data))
+sent = []
 class Chan:
     id = 55; name = "premi"
-    async def fetch_message(self, mid): assert mid == 77; return Msg()
+    async def fetch_message(self, mid):
+        if mid != 77: raise bot.discord.NotFound(type("R", (), {"status": 404, "reason": "x"})(), "gone")
+        return Msg()
+    async def send(self, file=None, **k):
+        sent.append(file.filename); return Msg()
 class Guild:
     id = G; name = "IPL"; chunked = False; text_channels = [Chan()]
     def get_member(self, u): return None
@@ -29,6 +36,10 @@ async def main():
     bot.db.league_award(G, "m1:1", month, [1], True, 15)
     await bot.update_prize_board(g)
     assert len(edits) == 2, "podium changed: new image"
+    # message deleted by hand: a new one is posted and remembered
+    bot.db.set_content_msg(G, 55, 999, "h"); bot.prize_sig.clear()
+    await bot.update_prize_board(g)
+    assert sent == ["premi.png"] and bot.db.content_msg(G, 55)[0] == 77
 asyncio.run(main())
 assert all(os.path.exists(os.path.join(bot.PRIZE_DIR, f"{p['place']}.png")) for p in bot.server_layout.PRIZE_LIST)
 # 2 Dec -> 29 days left, last day -> 0
