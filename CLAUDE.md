@@ -6,7 +6,7 @@ Bot Discord della community **IPL – Italian Pro League** (CS2 su FACEIT). Gira
 
 - **Tutto ciò che vede l'utente è in italiano**: messaggi, comandi, descrizioni, immagini, pagine web. Il codice e i commenti restano in inglese. Gergo di CS ammesso (ACE, ENTRY, K/D…).
 - **Un account FACEIT si collega solo con il login ufficiale FACEIT (OAuth2 + PKCE)**, mai scrivendo un nickname. Non reintrodurre `/link nickname` o simili.
-- **League**: ogni partita di un membro verificato vale +15 se vinta, −9 se persa, **mai sotto lo 0** (deciso il 2 dicembre 2026, vale anche per `/punti`). Classifica mensile, reset il 1° del mese, vincitori annunciati in #premi.
+- **League**: ogni partita di un membro verificato vale +15 se vinta, −9 se persa, **mai sotto lo 0** (deciso il 2 dicembre 2026, vale anche per `/punti`). Classifica mensile, reset il 1° del mese, vincitori annunciati in #premi (dopo l'1:00 del 1°). I punti arrivano subito dalla cronologia FACEIT (`award_from_history`, chi ha vinto si sa appena finisce la partita), non aspettano il referto; contano nel mese in cui la partita **finisce**. Chiave unica partita+squadra (`stack_key`): mai contata due volte. La classifica finale va anche in #storico-league e in privato al proprietario del server.
 - **Mai committare** `.env`, `bot.db`, `backups/` o qualsiasi token/chiave. Non stampare i segreti nei log o in chat.
 - Niente funzioni aggiunte di testa propria: il proprietario decide. Quando una modifica tocca la league, i punti o la verifica, spiega l'effetto prima di farla.
 

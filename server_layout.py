@@ -35,6 +35,7 @@ LAYOUT = [
     ("🏆 LEAGUE", [
         ("league", "bot_ro", "Classifica del mese: +15 a vittoria, -9 a sconfitta. Si aggiorna da sola"),
         ("premi", "members_ro", "I premi del mese e i vincitori"),
+        ("storico-league", "bot_ro", "La classifica finale di ogni mese"),
         ("partite", "bot_ro", "Il referto di ogni partita dei membri"),
         ("classifica-elo", "bot_ro", "Classifica elo del server, aggiornata in automatico"),
     ]),

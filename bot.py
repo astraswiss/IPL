@@ -10,6 +10,7 @@ Commands:
 """
 import asyncio
 import hashlib
+import io
 import logging
 import os
 import time
@@ -96,8 +97,8 @@ async def build_report(guild_id: int, match_id: str):
         members = [p for p in everyone if p["team_id"] == tid and p["linked"]]
         if members and len(members) >= need:
             won_t = members[0]["won"]
-            stacks.append({"key": f"{match_id}:{tid}", "won": won_t,
-                           "user_ids": [linked[p["player_id"]] for p in members]})
+            uids = sorted(linked[p["player_id"]] for p in members)
+            stacks.append({"key": stack_key(match_id, uids), "won": won_t, "user_ids": uids})
             pts = LEAGUE_WIN if won_t else LEAGUE_LOSS
             if tid == our_team:
                 our_points = pts          # shown on the image
@@ -157,7 +158,7 @@ async def process_pending():
         pending.pop(key, None)
         if report and db.mark_posted(guild_id, match_id):
             meta = report.pop("meta", {})
-            month = time.strftime("%Y-%m")
+            month = time.strftime("%Y-%m", time.localtime(first_seen))  # usually already counted from history
             for st in meta.get("stacks", []):
                 db.league_award(guild_id, st["key"], month, st["user_ids"], st["won"],
                                 LEAGUE_WIN if st["won"] else LEAGUE_LOSS)
@@ -172,8 +173,47 @@ async def process_pending():
                     log.exception("league board refresh failed in %s", guild_id)
 
 
+def stack_key(match_id: str, user_ids: list[int]) -> str:
+    """One league entry per match and side: the side is identified by its lowest member id,
+    so the history path and the report path give the same key and never count twice."""
+    return f"{match_id}:{min(user_ids)}"
+
+
+def match_month(finished_at) -> str:
+    """League month of a match = the month it finished in (local time), not when we noticed it."""
+    try:
+        if finished_at:
+            return time.strftime("%Y-%m", time.localtime(int(finished_at)))
+    except (TypeError, ValueError, OverflowError):
+        pass
+    return time.strftime("%Y-%m")
+
+
+def award_from_history(guild_id: int, item: dict) -> bool:
+    """Give league points for a finished match using the history entry. True if anything changed."""
+    winner = ((item.get("results") or {}).get("winner") or "")
+    if not winner:
+        return False  # no result (cancelled or not ready): the report path will retry with the stats
+    linked = {pid: uid for uid, pid, _ in db.guild_links(guild_id)}
+    need = db.min_stack(guild_id)
+    month = match_month(item.get("finished_at"))
+    changed = False
+    for faction, team in (item.get("teams") or {}).items():
+        players = team.get("players") or team.get("roster") or []
+        uids = sorted({linked[p.get("player_id")] for p in players if p.get("player_id") in linked})
+        if uids and len(uids) >= need:
+            won = faction == winner
+            if db.league_award(guild_id, stack_key(item["match_id"], uids), month, uids, won,
+                               LEAGUE_WIN if won else LEAGUE_LOSS):
+                log.info("league %s: %s %+d for %d member(s)", month, item["match_id"],
+                         LEAGUE_WIN if won else LEAGUE_LOSS, len(uids))
+                changed = True
+    return changed
+
+
 @tasks.loop(seconds=POLL_SECONDS)
 async def poll():
+    boards_to_refresh: set[int] = set()
     for player_id in db.all_player_ids():
         try:
             matches = await faceit.recent_matches(player_id, limit=5)
@@ -200,14 +240,25 @@ async def poll():
         for x in finished:  # newest first
             if x["match_id"] == last:
                 break
-            new.append(x["match_id"])
+            new.append(x)
         db.set_last_seen(player_id, finished[0]["match_id"])
         if last is None:
             continue  # first run for this player: don't spam old matches
-        for match_id in reversed(new):
+        for item in reversed(new):
             for guild_id in db.guilds_for_player(player_id):
-                pending.setdefault((guild_id, match_id), time.time())
+                pending.setdefault((guild_id, item["match_id"]), time.time())
+                # League points right away from the match history (winner is known at once),
+                # without waiting for the detailed stats needed by the report image.
+                if award_from_history(guild_id, item):
+                    boards_to_refresh.add(guild_id)
         await asyncio.sleep(0.3)  # gentle on rate limits
+    for guild_id in boards_to_refresh:
+        guild = client.get_guild(guild_id)
+        if guild:
+            try:
+                await update_league_board(guild)
+            except Exception:
+                log.exception("league board refresh failed in %s", guild_id)
     try:
         await process_pending()
     except Exception:
@@ -688,9 +739,18 @@ async def league(inter: discord.Interaction):
     await inter.followup.send(file=discord.File(png, filename="league.png"))
 
 
+def _copy(buf) -> io.BytesIO:
+    """A fresh readable copy of a PNG buffer (discord.File consumes the stream)."""
+    buf.seek(0)
+    return io.BytesIO(buf.read())
+
+
 @tasks.loop(hours=1)
 async def league_month_end():
     """On the first hours of a new month, announce last month's winner once per server."""
+    now = time.localtime()
+    if now.tm_mday == 1 and now.tm_hour < 1:
+        return  # give the last matches of the month an hour to be counted
     first_of_month = time.strftime("%Y-%m-01")
     prev = time.strftime("%Y-%m", time.localtime(time.mktime(time.strptime(first_of_month, "%Y-%m-%d")) - 86400))
     for guild_id in db.league_guilds(prev):
@@ -710,7 +770,23 @@ async def league_month_end():
                 text += f"\n🥉 <@{rows[2]['user_id']}> con {rows[2]['points']} punti"
             text += "\nComplimenti! Lo staff vi contatterà per i premi. La nuova league è già iniziata. 🎯"
         prizes = discord.utils.get(guild.text_channels, name="premi")
-        await (prizes or channel).send(text, file=discord.File(png, filename="league-finale.png"))
+        await (prizes or channel).send(text, file=discord.File(_copy(png), filename="league-finale.png"))
+        # Archive: the final standings of every month in #storico-league, and a copy to the founder
+        archive = discord.utils.get(guild.text_channels, name="storico-league")
+        if archive:
+            try:
+                await archive.send(f"## 📁 League di {month_label(prev)}",
+                                   file=discord.File(_copy(png), filename=f"league-{prev}.png"))
+            except discord.HTTPException as ex:
+                log.warning("could not post to #storico-league: %s", ex)
+        try:
+            owner = guild.owner or await guild.fetch_member(guild.owner_id)
+            lines = [f"📁 Classifica finale della league di **{month_label(prev)}** su **{guild.name}**."]
+            for i, r in enumerate(rows[:3], start=1):
+                lines.append(f"{i}° {r['nickname']} · {r['points']} punti ({r['wins']} V – {r['losses']} S)")
+            await owner.send("\n".join(lines), file=discord.File(_copy(png), filename=f"league-{prev}.png"))
+        except (discord.HTTPException, AttributeError) as ex:
+            log.warning("could not DM the final standings to the founder: %s", ex)
 
 
 @league_month_end.before_loop
