@@ -381,7 +381,6 @@ def still_member(guild: discord.Guild, user_id: int) -> bool:
     return guild.get_member(user_id) is not None
 
 
-BOARD_HINT = "Usa **/rank** per vedere la tua posizione e i tuoi punti (la risposta la vedi solo tu)."
 # guild_id -> [(user_id, elo)] sorted, from the last elo board refresh (used by /rank)
 elo_ranking: dict[int, list[tuple[int, int]]] = {}
 
@@ -410,7 +409,7 @@ async def update_leaderboard(guild: discord.Guild, cache: dict | None = None):
     png = render_leaderboard(guild.name, rows, it_date(time.time(), with_time=True))
     try:
         msg = await channel.fetch_message(message_id)
-        await msg.edit(content=BOARD_HINT, attachments=[discord.File(png, filename="leaderboard.png")])
+        await msg.edit(content=None, attachments=[discord.File(png, filename="leaderboard.png")])
     except discord.NotFound:
         log.info("leaderboard message gone in %s, disabling", guild.id)
         db.drop_leaderboard(guild.id)
@@ -559,7 +558,7 @@ async def update_league_board(guild: discord.Guild):
     png = render_league(guild.name, month_label(month), league_rows(guild, month), db.min_stack(guild.id))
     try:
         msg = await channel.fetch_message(entry[1])
-        await msg.edit(content=BOARD_HINT, attachments=[discord.File(png, filename="league.png")])
+        await msg.edit(content=None, attachments=[discord.File(png, filename="league.png")])
     except discord.NotFound:
         db.drop_league_board(guild.id)
 
