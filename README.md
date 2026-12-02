@@ -59,6 +59,10 @@ Dopo il login il membro riceve il ruolo ✅ Membro, il suo account FACEIT viene 
 - **SMURF?** compare solo se tutte queste condizioni sono vere: al massimo 100 partite FACEIT, livello 8+, almeno 60% di vittorie, K/D medio almeno 1.30 e K/D almeno 1.40 in quella partita.
 - Ogni 6 ore il bot ricontrolla gli avversari degli ultimi 14 giorni e annuncia chi ha ricevuto un nuovo ban da FACEIT.
 
+## Sviluppo
+
+Vedi `CLAUDE.md`: struttura, regole del progetto, come aggiungere stanze, come provare (`bash tests/run_all.sh`) e come lavorare da VS Code via Remote-SSH sul Pi.
+
 ## Aggiornamento automatico
 
 ```bash

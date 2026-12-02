@@ -1,0 +1,9 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "Test: tutti", "type": "shell", "command": "bash tests/run_all.sh", "group": { "kind": "test", "isDefault": true } },
+    { "label": "Bot: riavvia servizio", "type": "shell", "command": "sudo systemctl restart faceit-bot && sleep 3 && journalctl -u faceit-bot -n 20 --no-pager" },
+    { "label": "Bot: log in diretta", "type": "shell", "command": "journalctl -u faceit-bot -f", "isBackground": true },
+    { "label": "Configura login FACEIT", "type": "shell", "command": ".venv/bin/python configura.py" }
+  ]
+}

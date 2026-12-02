@@ -1,5 +1,8 @@
 .env
 .venv/
 *.db
+*.db-journal
 __pycache__/
 backups/
+update.log
+.DS_Store

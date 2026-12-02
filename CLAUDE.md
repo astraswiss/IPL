@@ -58,3 +58,29 @@ Redirect URI registrata su FACEIT App Studio: `https://pi.tailc904d0.ts.net/face
 - Il Data API pubblico di FACEIT **non restituisce il FACEIT Rating** né le foto profilo in modo affidabile: sono stati provati e tolti di proposito.
 - Il controllo "partita in corso" non è disponibile senza webhook: nel log restano le righe `LIVE-TEST` per verificarlo in futuro.
 - Il database è `bot.db`; i backup giornalieri sono in `backups/` (ultimi 14 giorni).
+
+## Lavorare da VS Code
+
+Il codice gira sul Pi: apri la cartella **direttamente sul Pi** con l'estensione **Remote - SSH** (`ssh <utente>@<pi>` via Tailscale), cartella `~/faceit-bot`. Così modifichi, provi e riavvii il bot vero senza copiare file.
+
+- Task già pronti (Terminale → Esegui attività): **Test: tutti**, **Bot: riavvia servizio**, **Bot: log in diretta**, **Configura login FACEIT**.
+- Debug: configurazione "Bot (debug…)". Prima ferma il servizio (`sudo systemctl stop faceit-bot`), altrimenti girano due bot con lo stesso token.
+- Interprete Python: `.venv/bin/python` (impostato in `.vscode/settings.json`).
+
+## Stato al 2 dicembre 2026
+
+Funziona in produzione sul server **IPL – Italian Pro League**:
+- verifica all'ingresso con login FACEIT (nickname del server = nick FACEIT, ruolo Membro, ruolo livello);
+- referto di ogni partita in #partite (immagine con le due squadre, badge, MVP, avviso smurf);
+- league mensile +15/−9 con classifica che si aggiorna da sola, annuncio dei vincitori il 1° del mese;
+- classifica elo, `/scout`, controllo ban degli avversari, `/punti` per lo staff;
+- sincronizzazione del layout del server, backup giornaliero, limiti API FACEIT.
+
+## Prossimi passi (decide il proprietario)
+
+1. Lanciare `/sincronizza` una volta nel server (i server creati prima della sincronizzazione non sono ancora "gestiti").
+2. Attivare "Server Members Intent" nel Developer Portal, poi `MEMBERS_INTENT=1` nel `.env` e riavvio.
+3. Decidere i premi del primo mese e scriverli in `CONTENT["premi"]` (il bot aggiorna da solo il messaggio in #premi).
+4. **#partite con tanti giocatori**: proposta di pubblicare solo i momenti speciali (partite con 2+ membri insieme, ACE, 4K, clutch 1v2, 30+ kill, smurf) più un riepilogo serale alle 23. Non ancora deciso.
+5. Avviso sul telefono se il bot va offline (es. healthchecks.io o Uptime Kuma sul server Hetzner). Non ancora deciso.
+6. Idee scartate di proposito, da non reintrodurre senza richiesta: referral, foto profilo FACEIT sulla card, rating (FACEIT o HLTV), commento ironico sulla card, collegamento tramite nickname, 10man e vocali nel layout iniziale.
