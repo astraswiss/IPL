@@ -122,6 +122,8 @@ def render_card(match: dict, teams: list[dict], mvp_nick: str | None) -> io.Byte
     return buf
 
 
+TOP_N = 15  # rows shown on the board images; everyone else uses /rank
+
 LEVEL_RGB = {
     1: (238, 238, 238), 2: (28, 228, 0), 3: (28, 228, 0),
     4: (255, 200, 0), 5: (255, 200, 0), 6: (255, 200, 0), 7: (255, 200, 0),
@@ -133,7 +135,9 @@ def render_leaderboard(title: str, rows: list[dict], updated: str) -> io.BytesIO
     """rows: [{nickname, level, elo}] sorted by elo, highest first."""
     row_h = 64
     head_h = 170
-    h = head_h + 40 + row_h * max(len(rows), 1) + FOOT_H + PAD
+    extra = max(len(rows) - TOP_N, 0)
+    rows = rows[:TOP_N]
+    h = head_h + 40 + row_h * max(len(rows), 1) + (56 if extra else 0) + FOOT_H + PAD
     img = Image.new("RGB", (W, h), BG)
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, 10], fill=ORANGE)
@@ -168,6 +172,9 @@ def render_leaderboard(title: str, rows: list[dict], updated: str) -> io.BytesIO
         d.text((W - PAD - 24, cy), f"{r.get('elo') or '-'}", font=vf, fill=TEXT, anchor="rm")
         y += row_h
 
+    if extra:
+        d.text((W / 2, y + 22), f"…e altri {extra} giocatori · usa /rank per la tua posizione",
+               font=_font("Inter-Medium.otf", 24), fill=MUTED, anchor="mm")
     ff = _font("Inter-Medium.otf", 20)
     d.text((PAD, h - PAD - 10), f"FACEIT · CS2 · aggiornata il {updated}", font=ff, fill=MUTED, anchor="lm")
     d.rectangle([W - PAD - 60, h - PAD - 13, W - PAD, h - PAD - 7], fill=ORANGE)
@@ -181,7 +188,9 @@ def render_league(title: str, month_label: str, rows: list[dict], min_stack: int
     """rows: [{nickname, points, wins, losses}] sorted, best first."""
     row_h = 64
     head_h = 170
-    h = head_h + 40 + row_h * max(len(rows), 1) + FOOT_H + PAD
+    extra = max(len(rows) - TOP_N, 0)
+    rows = rows[:TOP_N]
+    h = head_h + 40 + row_h * max(len(rows), 1) + (56 if extra else 0) + FOOT_H + PAD
     img = Image.new("RGB", (W, h), BG)
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, 10], fill=GOLD)
@@ -210,6 +219,9 @@ def render_league(title: str, month_label: str, rows: list[dict], min_stack: int
         pcol = LOSS if r["points"] < 0 else medal.get(i, TEXT)
         d.text((W - PAD - 24, cy), str(r["points"]), font=pf, fill=pcol, anchor="rm")
         y += row_h
+    if extra:
+        d.text((W / 2, y + 22), f"…e altri {extra} giocatori · usa /rank per la tua posizione",
+               font=_font("Inter-Medium.otf", 24), fill=MUTED, anchor="mm")
     ff = _font("Inter-Medium.otf", 20)
     rule = "Solo full stack" if min_stack >= 5 else ("Conta ogni partita" if min_stack <= 1 else f"Almeno {min_stack} insieme")
     d.text((PAD, h - PAD - 10), f"{rule} · vittoria +15 · sconfitta −9", font=ff, fill=MUTED, anchor="lm")

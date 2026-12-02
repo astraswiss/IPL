@@ -381,6 +381,11 @@ def still_member(guild: discord.Guild, user_id: int) -> bool:
     return guild.get_member(user_id) is not None
 
 
+BOARD_HINT = "Usa **/rank** per vedere la tua posizione e i tuoi punti (la risposta la vedi solo tu)."
+# guild_id -> [(user_id, elo)] sorted, from the last elo board refresh (used by /rank)
+elo_ranking: dict[int, list[tuple[int, int]]] = {}
+
+
 async def update_leaderboard(guild: discord.Guild, cache: dict | None = None):
     """Re-render the pinned leaderboard image and edit the message in place."""
     entry = db.leaderboard(guild.id)
@@ -398,12 +403,14 @@ async def update_leaderboard(guild: discord.Guild, cache: dict | None = None):
             continue
         info = await player_info(player_id, cache)
         if info:
-            rows.append({"nickname": info["nickname"] or nick, "level": info["level"], "elo": info["elo"] or 0})
+            rows.append({"nickname": info["nickname"] or nick, "level": info["level"], "elo": info["elo"] or 0,
+                         "user_id": uid})
     rows.sort(key=lambda r: r["elo"], reverse=True)
+    elo_ranking[guild.id] = [(r["user_id"], r["elo"]) for r in rows]
     png = render_leaderboard(guild.name, rows, it_date(time.time(), with_time=True))
     try:
         msg = await channel.fetch_message(message_id)
-        await msg.edit(content=None, attachments=[discord.File(png, filename="leaderboard.png")])
+        await msg.edit(content=BOARD_HINT, attachments=[discord.File(png, filename="leaderboard.png")])
     except discord.NotFound:
         log.info("leaderboard message gone in %s, disabling", guild.id)
         db.drop_leaderboard(guild.id)
@@ -552,7 +559,7 @@ async def update_league_board(guild: discord.Guild):
     png = render_league(guild.name, month_label(month), league_rows(guild, month), db.min_stack(guild.id))
     try:
         msg = await channel.fetch_message(entry[1])
-        await msg.edit(content=None, attachments=[discord.File(png, filename="league.png")])
+        await msg.edit(content=BOARD_HINT, attachments=[discord.File(png, filename="league.png")])
     except discord.NotFound:
         db.drop_league_board(guild.id)
 
@@ -589,6 +596,39 @@ async def daily_backup():
     files = sorted(f for f in os.listdir(BACKUP_DIR) if f.startswith("bot-") and f.endswith(".db"))
     for old in files[:-BACKUP_KEEP]:
         os.remove(os.path.join(BACKUP_DIR, old))
+
+
+@tree.command(name="rank", description="La tua posizione nella league del mese e nella classifica elo (solo tu la vedi)")
+async def rank(inter: discord.Interaction):
+    await inter.response.defer(ephemeral=True)
+    gid, uid = inter.guild_id, inter.user.id
+    player_id = db.player_of(gid, uid)
+    if not player_id:
+        await inter.followup.send("Prima verificati con FACEIT con `/collega`.", ephemeral=True)
+        return
+    month = time.strftime("%Y-%m")
+    rows = league_rows(inter.guild, month)
+    lines = [f"## Le tue classifiche · {month_label(month)}"]
+    pos = next((i for i, r in enumerate(rows, start=1) if r["user_id"] == uid), None)
+    if pos:
+        r = rows[pos - 1]
+        lines.append(f"**League:** {pos}° su {len(rows)} · **{r['points']} punti** · {r['wins']} V – {r['losses']} S")
+        if pos > 1:
+            gap = rows[pos - 2]["points"] - r["points"]
+            lines.append(f"Ti mancano **{gap + 1} punti** per superare {rows[pos - 2]['nickname']}.")
+    else:
+        lines.append("**League:** nessuna partita questo mese. Gioca su FACEIT e i punti arrivano da soli.")
+    ranking = elo_ranking.get(gid)
+    if ranking is None:
+        try:
+            await update_leaderboard(inter.guild)
+        except Exception:
+            log.exception("elo refresh for /rank failed")
+        ranking = elo_ranking.get(gid, [])
+    epos = next((i for i, (u, _) in enumerate(ranking, start=1) if u == uid), None)
+    if epos:
+        lines.append(f"**Elo:** {epos}° su {len(ranking)} · **{ranking[epos - 1][1]} elo**")
+    await inter.followup.send("\n".join(lines), ephemeral=True)
 
 
 @tree.command(name="league", description="La classifica della league del mese: +15 a vittoria, -9 a sconfitta")

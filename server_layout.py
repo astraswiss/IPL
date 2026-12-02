@@ -41,7 +41,7 @@ LAYOUT = [
     ("💬 COMMUNITY", [
         ("generale", "members", "Chiacchiere su CS e non solo"),
         ("cerco-compagni", "members", "Cerchi qualcuno con cui giocare? Scrivi livello, ruolo e orario"),
-        ("comandi", "members", "Usa qui i comandi del bot: /ultima, /league, /scout"),
+        ("comandi", "members", "Usa qui i comandi del bot: /rank, /ultima, /league, /scout"),
         ("scout", "members", "Usa /scout con il link della match room prima del veto"),
     ]),
     ("🔊 VOCALI", [
@@ -120,6 +120,7 @@ Se nella partita non c'è nessun membro verificato, vedi lo scout di entrambe le
 COMMANDS = """## 🤖 Comandi del bot
 Scrivi `/` qui sotto e scegli il comando:
 
+• `/rank` — la tua posizione nella league e nell'elo, con i tuoi punti (la risposta la vedi solo tu)
 • `/ultima` — il referto della tua ultima partita FACEIT
 • `/league` — la classifica della league del mese
 • `/scout` — analizza gli avversari prima del veto (meglio in <#{scout}>)

@@ -24,7 +24,7 @@ Bot Discord della community **IPL – Italian Pro League** (CS2 su FACEIT). Gira
 | `configura.py` | Chiede e salva nel `.env` i valori del login FACEIT |
 | `update.sh` | Aggiornamento automatico da GitHub (cron ogni 2 minuti) |
 
-Comandi Discord: `/collega`, `/scollega`, `/ultima`, `/scout`, `/league`, `/punti` (solo fondatore), `/sincronizza` (admin: applica il layout senza cancellare), `/setupserver` (admin: **cancella tutti i canali** e ricostruisce il server).
+Comandi Discord: `/collega`, `/scollega`, `/rank` (posizione privata in league ed elo), `/ultima`, `/scout`, `/league`, `/punti` (solo fondatore), `/sincronizza` (admin: applica il layout senza cancellare), `/setupserver` (admin: **cancella tutti i canali** e ricostruisce il server).
 
 ## Aggiungere stanze o ruoli, cambiare i testi
 
