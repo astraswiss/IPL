@@ -250,6 +250,25 @@ class DB:
                        (points, guild_id, month, user_id))
         self.c.commit()
 
+    # --- reports waiting for FACEIT stats (kept across restarts) ---
+    def _ensure_pending(self):
+        self.c.execute("CREATE TABLE IF NOT EXISTS pending_reports (guild_id INTEGER, match_id TEXT, "
+                       "first_seen REAL, PRIMARY KEY (guild_id, match_id))")
+
+    def pending_add(self, guild_id, match_id, first_seen):
+        self._ensure_pending()
+        self.c.execute("INSERT OR IGNORE INTO pending_reports VALUES (?,?,?)", (guild_id, match_id, first_seen))
+        self.c.commit()
+
+    def pending_drop(self, guild_id, match_id):
+        self._ensure_pending()
+        self.c.execute("DELETE FROM pending_reports WHERE guild_id=? AND match_id=?", (guild_id, match_id))
+        self.c.commit()
+
+    def pending_all(self) -> dict:
+        self._ensure_pending()
+        return {(g, m): t for g, m, t in self.c.execute("SELECT guild_id, match_id, first_seen FROM pending_reports")}
+
     def backup(self, path: str):
         import sqlite3
         dest = sqlite3.connect(path)

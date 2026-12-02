@@ -131,8 +131,24 @@ async def build_report(guild_id: int, match_id: str):
     }
 
 
-# (guild_id, match_id) -> time first seen. Matches waiting for stats before posting.
-pending: dict[tuple[int, str], float] = {}
+class PendingReports(dict):
+    """(guild_id, match_id) -> time first seen. Matches waiting for stats before posting.
+    Mirrored in the database so a restart (e.g. an automatic update) never loses a report."""
+    def __setitem__(self, key, value):
+        super().__setitem__(key, value)
+        db.pending_add(key[0], key[1], value)
+
+    def setdefault(self, key, value=None):
+        if key not in self:
+            self[key] = value
+        return self[key]
+
+    def pop(self, key, *default):
+        db.pending_drop(key[0], key[1])
+        return super().pop(key, *default)
+
+
+pending = PendingReports(db.pending_all())
 live_test_seen: dict[str, tuple] = {}
 
 
