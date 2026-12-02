@@ -269,6 +269,7 @@ async def on_faceit_verified(guild_id: int, user_id: int, player_id: str, nickna
     except discord.HTTPException as ex:
         log.warning("could not set nickname for %s: %s", user_id, ex)
     await refresh_member_level(guild_id, user_id, (cs2 or {}).get("skill_level"))
+    asyncio.create_task(_refresh_boards_soon(guild_id))
     if not cs2:
         return True, f"Ciao {nickname}! Verificato, ma il tuo account non ha ancora partite CS2 su FACEIT."
     return True, f"Ciao {nickname}! Sei verificato. Torna su Discord: il server è tutto tuo. 🎯"
@@ -429,6 +430,17 @@ async def level_sync():
 @level_sync.before_loop
 async def before_level_sync():
     await client.wait_until_ready()
+
+
+async def _refresh_boards_soon(guild_id: int):
+    """Show a newly verified member on the elo board right away."""
+    await asyncio.sleep(3)
+    guild = client.get_guild(guild_id)
+    if guild:
+        try:
+            await update_leaderboard(guild)
+        except Exception:
+            log.exception("leaderboard refresh after verify failed in %s", guild_id)
 
 
 async def _safe_leaderboard(guild_id: int):
