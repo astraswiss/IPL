@@ -24,8 +24,9 @@ load_dotenv()
 DISCORD_TOKEN = os.environ["DISCORD_TOKEN"]
 FACEIT_API_KEY = os.environ["FACEIT_API_KEY"]
 POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "120"))
-# FACEIT Rating often shows up some minutes after the match: wait for it up to this long.
-RATING_WAIT_SECONDS = int(os.environ.get("RATING_WAIT_MINUTES", "20")) * 60
+# The public FACEIT API doesn't return FACEIT Rating (the card uses an HLTV 1.0-style rating),
+# so by default don't wait; set RATING_WAIT_MINUTES if FACEIT ever adds it.
+RATING_WAIT_SECONDS = int(os.environ.get("RATING_WAIT_MINUTES", "0")) * 60
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("bot")

@@ -77,6 +77,17 @@ class Faceit:
             await self._session.close()
 
 
+def hltv1_rating(kills: int, deaths: int, rounds: int, k2: int, k3: int, k4: int, k5: int) -> float | None:
+    """Classic HLTV 1.0 rating (1.00 = average), from the stats the FACEIT API provides."""
+    if rounds <= 0:
+        return None
+    k1 = max(kills - 2 * k2 - 3 * k3 - 4 * k4 - 5 * k5, 0)  # rounds with exactly one kill
+    kill_rating = kills / rounds / 0.679
+    survival_rating = (rounds - deaths) / rounds / 0.317
+    multi_rating = (k1 + 4 * k2 + 9 * k3 + 16 * k4 + 25 * k5) / rounds / 1.277
+    return (kill_rating + 0.7 * survival_rating + multi_rating) / 2.7
+
+
 def parse_stats(stats: dict) -> dict | None:
     """Flatten /matches/{id}/stats into something easy to render."""
     rounds = (stats or {}).get("rounds") or []
@@ -84,6 +95,10 @@ def parse_stats(stats: dict) -> dict | None:
         return None
     rnd = rounds[0]
     rs = rnd.get("round_stats", {})
+    try:
+        n_rounds = int(rs.get("Rounds", 0) or 0)
+    except (TypeError, ValueError):
+        n_rounds = 0
     global _logged_keys
     players = {}
     for team in rnd.get("teams", []):
@@ -108,6 +123,12 @@ def parse_stats(stats: dict) -> dict | None:
                 except (TypeError, ValueError):
                     return default
 
+            if rating is None:
+                rating = hltv1_rating(
+                    int(num("Kills")), int(num("Deaths")), n_rounds,
+                    int(num("Double Kills")), int(num("Triple Kills")),
+                    int(num("Quadro Kills")), int(num("Penta Kills")),
+                )
             players[p["player_id"]] = {
                 "nickname": p.get("nickname", "?"),
                 "team_id": team_id,
@@ -124,6 +145,6 @@ def parse_stats(stats: dict) -> dict | None:
     return {
         "map": rs.get("Map", "?").replace("de_", "").capitalize(),
         "score": rs.get("Score", "?"),
-        "rounds": int(rs.get("Rounds", 0) or 0),
+        "rounds": n_rounds,
         "players": players,
     }
