@@ -18,13 +18,13 @@ Bot Discord della community **IPL – Italian Pro League** (CS2 su FACEIT). Gira
 | `faceit.py` | Client API FACEIT Data v4 (limite 8 richieste/s, retry su 429/5xx) e `parse_stats` |
 | `oauth.py` | Login FACEIT + piccolo server web aiohttp (`/faceit/callback`, `/health`) |
 | `db.py` | SQLite: link utenti, partite pubblicate, league, classifiche, ban watch, backup |
-| `card.py` | Immagini PNG: referto partita, classifica elo, league (font Inter in `fonts/`) |
+| `card.py` | Immagini PNG: referto partita, classifica elo, league, scout (font Inter in `fonts/`) |
 | `badges.py`, `smurf.py`, `scout.py`, `roles.py` | Badge, controllo smurf severo, `/scout`, ruoli "FACEIT Livello X" |
 | `server_layout.py` | **Il layout del server**: ruoli, categorie, canali, permessi, testi iniziali. Il bot lo sincronizza da solo |
 | `configura.py` | Chiede e salva nel `.env` i valori del login FACEIT |
 | `update.sh` | Aggiornamento automatico da GitHub (cron ogni 2 minuti) |
 
-Comandi Discord: `/collega`, `/scollega`, `/rank [utente]` (posizione privata in league ed elo, propria o di un altro), `/ultima`, `/scout [stanza]` (senza link trova la partita in corso di chi scrive), `/league`, `/punti` (solo fondatore), `/sincronizza` (admin: applica il layout senza cancellare), `/setupserver` (admin: **cancella tutti i canali** e ricostruisce il server).
+Comandi Discord: `/collega`, `/scollega`, `/rank [utente]` (posizione privata in league ed elo, propria o di un altro), `/ultima`, `/scout [stanza]` (immagine con gli avversari: ultime 20 partite, party, smurf, mappe ban/pick; senza link trova la partita in corso di chi scrive), `/league`, `/punti` (solo fondatore), `/sincronizza` (admin: applica il layout senza cancellare), `/setupserver` (admin: **cancella tutti i canali** e ricostruisce il server).
 
 ## Aggiungere stanze o ruoli, cambiare i testi
 

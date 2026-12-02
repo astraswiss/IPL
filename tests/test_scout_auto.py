@@ -18,6 +18,8 @@ async def ps(pid):
             "segments": [{"type": "Map", "mode": "5v5", "label": "de_mirage", "stats": {"Matches": "40", "Win Rate %": "60"}}]}
 bot.faceit.ongoing_match = ongoing; bot.faceit.match_details = md
 bot.faceit.player_by_id = pbi; bot.faceit.player_stats = ps
+async def rms(pid, limit=20): return []
+bot.faceit.recent_match_stats = rms
 bot.db.link(1, 111, "p1", "Fatbardh")
 
 out = []
@@ -25,7 +27,7 @@ class Resp:
     async def defer(self, **k): out.append(("defer", k))
     async def send_message(self, t, **k): out.append((t, k))
 class FU:
-    async def send(self, t=None, embed=None, **k): out.append((t, embed))
+    async def send(self, t=None, files=None, **k): out.append((t, files))
 def inter(uid):
     class I: guild_id = 1; response = Resp(); followup = FU()
     I.user = type("U", (), {"id": uid})()
@@ -34,9 +36,9 @@ def inter(uid):
 async def main():
     await bot.scout_cmd.callback(inter(111), None)
     t, e = out[-1]
-    assert e is not None and "avversari" in e.title and "enemy0" in e.description, out[-1]
-    assert "Fatbardh" not in e.description  # own team is not scouted
-    print("ongoing ->", e.title)
+    assert e and len(e) == 1, out[-1]
+
+    print("ongoing -> image")
     state["ongoing"] = None
     await bot.scout_cmd.callback(inter(111), None)
     assert "Non sei in nessuna partita in corso" in out[-1][0]; print(out[-1][0])

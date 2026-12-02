@@ -113,7 +113,7 @@ Prima del veto, scopri in pochi secondi contro chi giochi:
 
 1\\. Entra nella tua match room su FACEIT
 2\\. Qui scrivi `/scout` e invia: il bot trova da solo la tua partita in corso
-3\\. Il bot ti mostra elo, livello e statistiche di ogni avversario, più le mappe **da bannare** (le loro migliori) e **da scegliere** (le loro peggiori)
+3\\. Il bot ti manda un'immagine con ogni avversario: elo, livello, forma e statistiche delle ultime 20 partite (vittorie, K/D, ADR, HS%), chi gioca in party, possibili smurf e le mappe **da bannare** (le loro migliori) e **da scegliere** (le loro peggiori)
 
 Per guardare la partita di qualcun altro, incolla il link della match room nel campo **stanza**. Se nella partita non c'è nessun membro verificato, vedi lo scout di entrambe le squadre."""
 

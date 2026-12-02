@@ -221,3 +221,144 @@ def render_league(title: str, month_label: str, rows: list[dict], min_stack: int
     return _board("LEAGUE", f"{month_label.capitalize()} · +15 vittoria · −9 sconfitta", [
         ("#", PAD + 40, "ma"), ("GIOCATORE", PAD + 110, "la"), ("V - S", 830, "ma"), ("PUNTI", W - PAD - 28, "ra"),
     ], rows, row, f"{rule} · il 1° del mese si riparte da zero", "Ancora nessuna partita questo mese")
+
+
+# --- /scout image -------------------------------------------------------------
+
+def _fit(d, text: str, font, max_w: int) -> str:
+    if d.textlength(text, font=font) <= max_w:
+        return text
+    while text and d.textlength(text + "…", font=font) > max_w:
+        text = text[:-1]
+    return text + "…"
+
+
+def _grade(v, good, bad):
+    if v is None:
+        return B_MUTED
+    if v >= good:
+        return B_GREEN
+    if v <= bad:
+        return LOSS
+    return B_TEXT
+
+
+def render_scout(title: str, subtitle: str, players: list[dict], maps: list[tuple],
+                 ban: list[str], pick: list[str], tips: list[str], party_of: dict[str, str]) -> io.BytesIO:
+    """players: scout.scout_player dicts (sorted); maps: scout.team_maps rows;
+    party_of: nickname -> group letter for players who queue together."""
+    head_h, row_h = 290, 96
+    maps = maps[:7]
+    map_h = 70 + 58 * max(len(maps), 1)
+    tips_h = (70 + 46 * len(tips)) if tips else 0
+    h = head_h + 74 + row_h * len(players) + 30 + map_h + tips_h + 110
+    img = Image.new("RGB", (W, h), B_BG)
+    d = ImageDraw.Draw(img)
+    for x in range(760, W + 400, 46):
+        d.line([(x, 250), (x + 160, 0)], fill=B_PANEL, width=14)
+    d.text((PAD, 66), "IPL", font=_bs(48), fill=B_GREEN, anchor="lm")
+    d.text((PAD - 4, 160), title, font=_bs(124), fill=B_TEXT, anchor="lm")
+    d.text((PAD, 242), subtitle, font=_font("Inter-SemiBold.otf", 28), fill=B_GREEN, anchor="lm")
+
+    # player table
+    X = {"liv": 470, "elo": 565, "par": 665, "vit": 765, "kd": 855, "adr": 945, "hs": 1025, "form": 1064}
+    y = head_h + 6
+    sf = _font("Inter-Medium.otf", 18)
+    d.text(((X["vit"] + W - PAD) / 2, y), "ULTIME 20 PARTITE", font=sf, fill=B_MUTED, anchor="ma")
+    d.line([(X["vit"] - 40, y + 26), (W - PAD, y + 26)], fill=B_PANEL2, width=2)
+    y += 36
+    hf = _bs(24)
+    for label, x in [("GIOCATORE", PAD + 24), ("LIV", X["liv"]), ("ELO", X["elo"]), ("PARTITE", X["par"]),
+                     ("VITT%", X["vit"]), ("K/D", X["kd"]), ("ADR", X["adr"]), ("HS%", X["hs"]),
+                     ("FORMA", X["form"] + 41)]:
+        d.text((x, y), label, font=hf, fill=B_MUTED, anchor="la" if label == "GIOCATORE" else "ma")
+    y += 38
+    nf, mf, num = _font("Inter-SemiBold.otf", 30), _font("Inter-Medium.otf", 20), _bs(36)
+    for p in players:
+        r = p.get("recent") or {}
+        d.rounded_rectangle([PAD, y, W - PAD, y + row_h - 10], radius=16, fill=B_PANEL,
+                            outline=LOSS if p.get("smurf") else None, width=3 if p.get("smurf") else 0)
+        cy = y + 32
+        x = PAD + 24
+        tag = party_of.get(p["nickname"])
+        if tag:
+            d.rounded_rectangle([x, cy - 15, x + 30, cy + 15], radius=8, fill=GOLD)
+            d.text((x + 15, cy), tag, font=_bs(24), fill=B_BG, anchor="mm")
+            x += 42
+        name_max = X["liv"] - 40 - x - (96 if p.get("smurf") else 0)
+        name = _fit(d, p["nickname"], nf, name_max)
+        d.text((x, cy), name, font=nf, fill=B_TEXT, anchor="lm")
+        if p.get("smurf"):
+            sx = x + d.textlength(name, font=nf) + 12
+            d.rounded_rectangle([sx, cy - 14, sx + 84, cy + 14], radius=7, fill=LOSS)
+            d.text((sx + 42, cy), "SMURF?", font=_bs(20), fill=TEXT, anchor="mm")
+        bw = []
+        best, worst = p.get("_best"), p.get("_worst")
+        if best:
+            bw.append(f"▲ {best[0]} {best[1]['winrate']:.0f}%")
+        if worst:
+            bw.append(f"▼ {worst[0]} {worst[1]['winrate']:.0f}%")
+        if bw:
+            d.text((PAD + 24, y + 66), "   ".join(bw), font=mf, fill=B_MUTED, anchor="lm")
+        mid = y + (row_h - 10) / 2
+        lvl = p.get("level") or 0
+        col = LEVEL_RGB.get(lvl, B_MUTED)
+        d.ellipse([X["liv"] - 22, mid - 22, X["liv"] + 22, mid + 22], outline=col, width=4)
+        d.text((X["liv"], mid), str(lvl or "-"), font=_bs(28), fill=col, anchor="mm")
+        d.text((X["elo"], mid), str(p.get("elo") or "-"), font=num, fill=B_GREEN, anchor="mm")
+        d.text((X["par"], mid), str(p.get("matches") or "-"), font=num,
+               fill=LOSS if (p.get("matches") or 0) < 100 else B_TEXT, anchor="mm")
+        wr, kd = r.get("winrate", p.get("winrate")), r.get("kd", p.get("kd"))
+        adr, hs = r.get("adr"), r.get("hs", p.get("hs"))
+        d.text((X["vit"], mid), f"{wr:.0f}" if wr is not None else "-", font=num, fill=_grade(wr, 58, 42), anchor="mm")
+        d.text((X["kd"], mid), f"{kd:.2f}" if kd else "-", font=num, fill=_grade(kd, 1.2, 0.85), anchor="mm")
+        d.text((X["adr"], mid), f"{adr:.0f}" if adr else "-", font=num, fill=_grade(adr, 90, 65), anchor="mm")
+        d.text((X["hs"], mid), f"{hs:.0f}" if hs else "-", font=num, fill=B_TEXT, anchor="mm")
+        fx = X["form"]
+        for w in (p.get("form") or [])[:5]:
+            d.rounded_rectangle([fx, mid - 9, fx + 14, mid + 9], radius=3, fill=B_GREEN if w else LOSS)
+            fx += 17
+        y += row_h
+
+    # maps
+    y += 20
+    d.text((PAD, y + 20), "MAPPE DELLA SQUADRA", font=_bs(36), fill=B_TEXT, anchor="lm")
+    d.text((W - PAD, y + 20), "vittorie in carriera · partite nelle ultime 20", font=_font("Inter-Medium.otf", 20),
+           fill=B_MUTED, anchor="rm")
+    y += 58
+    if not maps:
+        d.text((PAD, y + 20), "Dati sulle mappe non disponibili", font=_font("Inter-Medium.otf", 24), fill=B_MUTED, anchor="lm")
+    bar_x0, bar_x1 = PAD + 190, W - PAD - 360
+    for name, n, wr, rec in maps:
+        cy = y + 22
+        d.text((PAD + 10, cy), name.upper(), font=_bs(32), fill=B_TEXT, anchor="lm")
+        d.rounded_rectangle([bar_x0, cy - 9, bar_x1, cy + 9], radius=9, fill=B_PANEL)
+        fill_w = max(18, (bar_x1 - bar_x0) * min(wr, 100) / 100)
+        d.rounded_rectangle([bar_x0, cy - 9, bar_x0 + fill_w, cy + 9], radius=9, fill=_grade(wr, 55, 45))
+        d.text((bar_x1 + 20, cy), f"{wr:.0f}%", font=_bs(32), fill=B_TEXT, anchor="lm")
+        d.text((bar_x1 + 100, cy), f"{rec} recenti", font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="lm")
+        tag = "BAN" if name in ban else ("PICK" if name in pick else None)
+        if tag:
+            tcol = LOSS if tag == "BAN" else B_GREEN
+            d.rounded_rectangle([W - PAD - 100, cy - 18, W - PAD, cy + 18], radius=9, fill=tcol)
+            d.text((W - PAD - 50, cy), tag, font=_bs(26), fill=B_BG if tag == "PICK" else TEXT, anchor="mm")
+        y += 58
+
+    # tips
+    if tips:
+        y += 20
+        d.text((PAD, y + 20), "DA SAPERE", font=_bs(36), fill=B_TEXT, anchor="lm")
+        y += 58
+        tf = _font("Inter-Medium.otf", 25)
+        for t in tips:
+            d.ellipse([PAD + 6, y + 9, PAD + 16, y + 19], fill=B_GREEN)
+            d.text((PAD + 32, y + 14), _fit(d, t, tf, W - 2 * PAD - 40), font=tf, fill=B_TEXT, anchor="lm")
+            y += 46
+
+    d.text((PAD, h - 50), "FACEIT · CS2 · BAN = le loro mappe migliori, PICK = le loro peggiori",
+           font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="lm")
+    d.rectangle([0, h - 10, W, h], fill=B_GREEN)
+    buf = io.BytesIO()
+    img.save(buf, "PNG", optimize=True)
+    buf.seek(0)
+    return buf

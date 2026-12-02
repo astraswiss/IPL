@@ -20,7 +20,7 @@ from discord.ext import tasks
 from dotenv import load_dotenv
 
 from badges import badges_for
-from card import render_card, render_leaderboard, render_league
+from card import render_card, render_leaderboard, render_league, render_scout
 from db import DB
 import oauth
 import scout
@@ -508,33 +508,37 @@ async def scout_cmd(inter: discord.Interaction, stanza: str | None = None):
     mine = next((f for f, t in factions.items()
                  if any(p.get("player_id") in linked for p in t.get("roster", []))), None)
     targets = [f for f in factions if f != mine] if mine else list(factions)
-    roster = [(p["player_id"], p.get("nickname", "?")) for f in targets for p in factions[f].get("roster", [])]
-    players = await asyncio.gather(*(scout.scout_player(faceit, pid, nick) for pid, nick in roster),
-                                   return_exceptions=True)
-    players = [p for p in players if isinstance(p, dict)]
-    if not players:
+    files = []
+    for n, f in enumerate(targets, start=1):
+        roster = [(p["player_id"], p.get("nickname", "?")) for p in factions[f].get("roster", [])]
+        players = await asyncio.gather(*(scout.scout_player(faceit, pid, nick) for pid, nick in roster),
+                                       return_exceptions=True)
+        players = [p for p in players if isinstance(p, dict)]
+        if not players:
+            continue
+        players.sort(key=lambda p: p["elo"] or 0, reverse=True)
+        for p in players:
+            p["_best"], p["_worst"] = scout.best_worst(p)
+        tm = scout.team_maps(players)
+        ban, pick = scout.ban_pick(tm)
+        groups = scout.parties(players)
+        party_of = {nick: "ABC"[i] for i, (members, _) in enumerate(groups[:3]) for nick in members}
+        avg_elo = sum(p["elo"] or 0 for p in players) / len(players)
+        team_name = factions[f].get("name") or f"Squadra {n}"
+        if mine:
+            title, sub = "SCOUT", f"Avversari · {team_name} · elo medio {avg_elo:.0f}"
+        else:
+            title, sub = f"SCOUT · SQUADRA {n}", f"{team_name} · elo medio {avg_elo:.0f}"
+        png = await asyncio.to_thread(render_scout, title, sub, players, tm, ban, pick,
+                                      scout.notes(players, groups), party_of)
+        files.append(discord.File(png, filename=f"scout-{n}.png"))
+    if not files:
         await inter.followup.send("Non riesco a caricare le statistiche degli avversari, riprova tra poco.")
         return
-    e = discord.Embed(
-        title="🔎 Scout degli avversari" if mine else "🔎 Scout di entrambe le squadre",
-        url=f"https://www.faceit.com/it/cs2/room/{match_id}",
-        color=discord.Color.orange(),
-    )
-    players.sort(key=lambda p: p["elo"] or 0, reverse=True)
-    e.description = "\n\n".join(scout.player_line(p) for p in players)[:4000]
-    tm = scout.team_maps(players)
-    if tm:
-        by_wr = sorted(tm, key=lambda x: x[2], reverse=True)
-        k = min(2, len(by_wr) // 2)
-        if k:
-            ban = ", ".join(f"**{n}** {w:.0f}%" for n, _, w in by_wr[:k])
-            pick = ", ".join(f"**{n}** {w:.0f}%" for n, _, w in by_wr[-k:][::-1])
-            e.add_field(name="🚫 Da bannare (le loro migliori)", value=ban, inline=True)
-            e.add_field(name="✅ Da scegliere (le loro peggiori)", value=pick, inline=True)
-        e.add_field(name="Mappe più giocate", value=", ".join(f"{n} ({c})" for n, c, _ in tm[:3]), inline=False)
-    avg_elo = sum(p["elo"] or 0 for p in players) / len(players)
-    e.set_footer(text=f"Elo medio {avg_elo:.0f} · percentuali di vittoria dalle statistiche di carriera")
-    await inter.followup.send(embed=e)
+    view = discord.ui.View()
+    view.add_item(discord.ui.Button(label="Apri la match room", style=discord.ButtonStyle.link,
+                                    url=f"https://www.faceit.com/it/cs2/room/{match_id}"))
+    await inter.followup.send(files=files, view=view)
 
 
 def league_rows(guild: discord.Guild, month: str) -> list[dict]:

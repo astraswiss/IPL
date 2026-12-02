@@ -85,6 +85,11 @@ class Faceit:
         )
         return (data or {}).get("items", [])
 
+    async def recent_match_stats(self, player_id: str, limit: int = 20) -> list[dict]:
+        """Per-match stats of the player's last matches, newest first (one request)."""
+        data = await self._get(f"/players/{player_id}/games/cs2/stats", {"offset": 0, "limit": limit})
+        return [x.get("stats") or {} for x in (data or {}).get("items", []) if isinstance(x, dict)]
+
     async def ongoing_match(self, player_id: str) -> str | None:
         """Match id of the player's current (not finished) match, or None.
 
