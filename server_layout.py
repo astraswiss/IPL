@@ -69,17 +69,17 @@ Da quel momento le tue partite contano da sole: classifica in <#{league}>, premi
 
 RULES = """# Regole di {name} 📜
 
-1️⃣ **Rispetto** — il trash talk in partita ci sta; insulti personali, razzismo e discriminazioni no.
+1\\. **Rispetto** — il trash talk in partita ci sta; insulti personali, razzismo e discriminazioni no.
 
-2️⃣ **Niente cheat, boosting o account altrui** — ban immediato e definitivo.
+2\\. **Niente cheat, boosting o account altrui** — ban immediato e definitivo.
 
-3️⃣ **Un solo account FACEIT a testa** — il tuo, verificato con il login.
+3\\. **Un solo account FACEIT a testa** — il tuo, verificato con il login.
 
-4️⃣ **Niente spam, pubblicità o link sospetti**
+4\\. **Niente spam, pubblicità o link sospetti**
 
-5️⃣ **Niente contenuti NSFW**
+5\\. **Niente contenuti NSFW**
 
-6️⃣ **Lo staff ha l'ultima parola** — per qualsiasi problema scrivi a un membro dello 🛡️ Staff.
+6\\. **Lo staff ha l'ultima parola** — per qualsiasi problema scrivi a un membro dello 🛡️ Staff.
 
 Verificandoti accetti queste regole. 🤝"""
 
@@ -111,9 +111,9 @@ Lo staff contatta i vincitori per la consegna dei premi."""
 SCOUT = """## 🔎 Come usare lo scout
 Prima del veto, scopri in pochi secondi contro chi giochi:
 
-1️⃣ Apri la tua match room su FACEIT e copia il link dalla barra dell'indirizzo
-2️⃣ Qui scrivi `/scout` e incolla il link nel campo **stanza**
-3️⃣ Il bot ti mostra elo, livello e statistiche di ogni avversario, più le mappe **da bannare** (le loro migliori) e **da scegliere** (le loro peggiori)
+1\\. Apri la tua match room su FACEIT e copia il link dalla barra dell'indirizzo
+2\\. Qui scrivi `/scout` e incolla il link nel campo **stanza**
+3\\. Il bot ti mostra elo, livello e statistiche di ogni avversario, più le mappe **da bannare** (le loro migliori) e **da scegliere** (le loro peggiori)
 
 Se nella partita non c'è nessun membro verificato, vedi lo scout di entrambe le squadre."""
 
