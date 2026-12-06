@@ -55,7 +55,7 @@ TEAM_H = 56
 
 
 def render_card(match: dict, teams: list[dict], mvp_nick: str | None) -> io.BytesIO:
-    """IPL-style match report. match: {map, score, won, league (points or None)}; teams: [{score, players}] with our team first.
+    """APL-style match report. match: {map, score, won, league (points or None)}; teams: [{score, players}] with our team first.
     Players: nickname/kills/deaths/assists/kd/adr/hs, optional badges and linked=True."""
     row_h, team_h, head_h = 68, 58, 280
     n_rows = sum(len(t["players"]) for t in teams)
@@ -64,16 +64,16 @@ def render_card(match: dict, teams: list[dict], mvp_nick: str | None) -> io.Byte
     d = ImageDraw.Draw(img)
     accent = B_GREEN if match["won"] else LOSS
 
-    # Header: stripes, IPL, result, map, big score
+    # Header: stripes, APL, result, map, big score
     for x in range(760, W + 400, 46):
         d.line([(x, 250), (x + 160, 0)], fill=B_PANEL, width=14)
-    d.text((PAD, 66), "IPL", font=_bs(48), fill=B_GREEN, anchor="lm")
-    d.text((PAD - 4, 160), "VITTORIA" if match["won"] else "SCONFITTA", font=_bs(124), fill=accent, anchor="lm")
+    d.text((PAD, 66), "APL", font=_bs(48), fill=B_ACCENT, anchor="lm")
+    d.text((PAD - 4, 160), "FITORE" if match["won"] else "HUMBJE", font=_bs(124), fill=accent, anchor="lm")
     mf = _bs(36)
     d.text((PAD, 242), match["map"].upper(), font=mf, fill=B_MUTED, anchor="lm")
     if match.get("league") is not None:                     # league points of our team
         lx = PAD + d.textlength(match["map"].upper(), font=mf) + 22
-        label = f"{match['league']:+d} PUNTI LEAGUE".replace("-", "−")
+        label = f"{match['league']:+d} PIKË LIGE".replace("-", "−")
         lw = d.textlength(label, font=_bs(28)) + 32
         d.rounded_rectangle([lx, 242 - 22, lx + lw, 242 + 22], radius=11, fill=accent)
         d.text((lx + lw / 2, 242), label, font=_bs(28), fill=B_BG, anchor="mm")
@@ -84,7 +84,7 @@ def render_card(match: dict, teams: list[dict], mvp_nick: str | None) -> io.Byte
     xs = {"kda": 660, "kd": 830, "adr": 960, "hs": 1085}
     y = head_h + 8
     hf = _bs(24)
-    d.text((PAD + 24, y), "GIOCATORE", font=hf, fill=B_MUTED, anchor="la")
+    d.text((PAD + 24, y), "LOJTARI", font=hf, fill=B_MUTED, anchor="la")
     for label, key in [("K / D / A", "kda"), ("K/D", "kd"), ("ADR", "adr"), ("HS%", "hs")]:
         d.text((xs[key], y), label, font=hf, fill=B_MUTED, anchor="ma")
     y += 42
@@ -96,7 +96,7 @@ def render_card(match: dict, teams: list[dict], mvp_nick: str | None) -> io.Byte
         ours = ti == 0
         team_won = match["won"] if ours else not match["won"]
         tcol = B_GREEN if team_won else LOSS
-        label = "LA TUA SQUADRA" if ours else "AVVERSARI"
+        label = "SKUADRA JOTE" if ours else "KUNDËRSHTARËT"
         d.rectangle([PAD, y + 15, PAD + 6, y + team_h - 15], fill=tcol)
         d.text((PAD + 20, y + team_h / 2), f"{label}  ·  {team['score']}", font=_bs(30), fill=tcol, anchor="lm")
         y += team_h
@@ -105,7 +105,7 @@ def render_card(match: dict, teams: list[dict], mvp_nick: str | None) -> io.Byte
             d.rounded_rectangle([PAD, y, W - PAD, y + row_h - 10], radius=14,
                                 fill=B_PANEL2 if linked else B_PANEL)
             if linked:
-                d.rounded_rectangle([PAD, y, PAD + 7, y + row_h - 10], radius=3, fill=B_GREEN)
+                d.rounded_rectangle([PAD, y, PAD + 7, y + row_h - 10], radius=3, fill=B_ACCENT)
             cy = y + (row_h - 10) / 2
             name = p["nickname"]
             name_x = PAD + 26
@@ -153,13 +153,14 @@ LEVEL_RGB = {
 }
 
 
-# --- Board images in the IPL brand (same look as the channel banners) ---
-B_BG = (11, 26, 18)
-B_PANEL = (16, 38, 26)
-B_PANEL2 = (20, 46, 32)
-B_GREEN = (46, 229, 157)
-B_TEXT = (232, 245, 236)
-B_MUTED = (120, 150, 132)
+# --- Board images in the APL brand (same look as the channel banners) ---
+B_BG = (20, 8, 10)          # red so dark it is almost black
+B_PANEL = (38, 14, 17)
+B_PANEL2 = (50, 18, 22)
+B_ACCENT = (230, 57, 70)     # APL red: brand colour (titles, bars, highlights)
+B_GREEN = (46, 229, 157)     # "good" (win, high K/D, PICK): kept green so it reads at a glance
+B_TEXT = (245, 234, 235)
+B_MUTED = (168, 128, 132)
 B_FONT = os.path.join(FONTS, "BigShouldersDisplay.ttf")
 
 
@@ -180,9 +181,9 @@ def _board(title: str, subtitle: str, cols: list[tuple[str, int, str]], rows: li
     d = ImageDraw.Draw(img)
     for x in range(760, W + 400, 46):                       # banner stripes, top right
         d.line([(x, 260), (x + 170, 0)], fill=B_PANEL, width=14)
-    d.text((PAD, 70), "IPL", font=_bs(48), fill=B_GREEN, anchor="lm")
+    d.text((PAD, 70), "APL", font=_bs(48), fill=B_ACCENT, anchor="lm")
     d.text((PAD - 4, 165), title, font=_bs(130), fill=B_TEXT, anchor="lm")
-    d.text((PAD, 250), subtitle, font=_font("Inter-SemiBold.otf", 30), fill=B_GREEN, anchor="lm")
+    d.text((PAD, 250), subtitle, font=_font("Inter-SemiBold.otf", 30), fill=B_ACCENT, anchor="lm")
     y = head_h + 10
     hf = _bs(26)
     for label, x, anchor in cols:
@@ -193,20 +194,20 @@ def _board(title: str, subtitle: str, cols: list[tuple[str, int, str]], rows: li
     for i, r in enumerate(rows, start=1):
         top3 = i <= 3
         d.rounded_rectangle([PAD, y, W - PAD, y + row_h - 10], radius=16, fill=B_PANEL2 if top3 else B_PANEL,
-                            outline=B_GREEN if i == 1 else None, width=3 if i == 1 else 0)
+                            outline=B_ACCENT if i == 1 else None, width=3 if i == 1 else 0)
         draw_row(d, i, r, y + (row_h - 10) / 2)
         y += row_h
     if extra:
-        d.text((W / 2, y + 26), f"…e altri {extra} giocatori", font=_font("Inter-Medium.otf", 26),
+        d.text((W / 2, y + 26), f"…dhe {extra} lojtarë të tjerë", font=_font("Inter-Medium.otf", 26),
                fill=B_MUTED, anchor="mm")
     # call to action, always under the table
     cta_y = h - 128
     d.rounded_rectangle([PAD, cta_y - 34, W - PAD, cta_y + 34], radius=34, fill=B_PANEL2)
-    d.text((W / 2, cta_y), "Scrivi /rank per vedere la tua posizione",
-           font=_font("Inter-SemiBold.otf", 26), fill=B_GREEN, anchor="mm")
+    d.text((W / 2, cta_y), "Shkruaj /rank për të parë pozicionin tënd",
+           font=_font("Inter-SemiBold.otf", 26), fill=B_ACCENT, anchor="mm")
     fx = _faceit_mark(img, PAD, h - 50, 28)
     d.text((fx, h - 50), footer, font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="lm")
-    d.rectangle([0, h - 10, W, h], fill=B_GREEN)
+    d.rectangle([0, h - 10, W, h], fill=B_ACCENT)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     buf.seek(0)
@@ -225,10 +226,10 @@ def render_leaderboard(title: str, rows: list[dict], updated: str) -> io.BytesIO
         col = LEVEL_RGB.get(lvl, B_MUTED)
         d.ellipse([860 - 25, cy - 25, 860 + 25, cy + 25], outline=col, width=4)
         d.text((860, cy), str(lvl or "-"), font=_bs(30), fill=col, anchor="mm")
-        d.text((W - PAD - 28, cy), f"{r.get('elo') or '-'}", font=_bs(46), fill=B_GREEN, anchor="rm")
-    return _board("CLASSIFICA ELO", f"Elo FACEIT dei membri di {title}", [
-        ("#", PAD + 40, "ma"), ("GIOCATORE", PAD + 110, "la"), ("LIVELLO", 860, "ma"), ("ELO", W - PAD - 28, "ra"),
-    ], rows, row, f"FACEIT · CS2 · aggiornata il {updated}", "Ancora nessun giocatore verificato")
+        d.text((W - PAD - 28, cy), f"{r.get('elo') or '-'}", font=_bs(46), fill=B_ACCENT, anchor="rm")
+    return _board("RENDITJA ELO", f"Elo FACEIT i anëtarëve të {title}", [
+        ("#", PAD + 40, "ma"), ("LOJTARI", PAD + 110, "la"), ("NIVELI", 860, "ma"), ("ELO", W - PAD - 28, "ra"),
+    ], rows, row, f"FACEIT · CS2 · përditësuar më {updated}", "Ende asnjë lojtar i verifikuar")
 
 
 def render_league(title: str, month_label: str, rows: list[dict], min_stack: int = 1) -> io.BytesIO:
@@ -237,12 +238,12 @@ def render_league(title: str, month_label: str, rows: list[dict], min_stack: int
         d.text((PAD + 40, cy), str(i), font=_bs(46), fill=B_MEDAL.get(i, B_MUTED), anchor="mm")
         d.text((PAD + 110, cy), r["nickname"], font=_font("Inter-SemiBold.otf", 32), fill=B_TEXT, anchor="lm")
         d.text((830, cy), f"{r['wins']} - {r['losses']}", font=_bs(40), fill=B_TEXT, anchor="mm")
-        pcol = LOSS if r["points"] < 0 else B_GREEN
+        pcol = LOSS if r["points"] < 0 else B_ACCENT
         d.text((W - PAD - 28, cy), str(r["points"]), font=_bs(50), fill=pcol, anchor="rm")
-    rule = "Solo full stack" if min_stack >= 5 else ("Conta ogni partita" if min_stack <= 1 else f"Almeno {min_stack} insieme")
-    return _board("LEAGUE", f"{month_label.capitalize()} · +15 vittoria · −9 sconfitta", [
-        ("#", PAD + 40, "ma"), ("GIOCATORE", PAD + 110, "la"), ("V - S", 830, "ma"), ("PUNTI", W - PAD - 28, "ra"),
-    ], rows, row, f"{rule} · il 1° del mese si riparte da zero", "Ancora nessuna partita questo mese")
+    rule = "Vetëm full stack" if min_stack >= 5 else ("Numërohet çdo ndeshje" if min_stack <= 1 else f"Të paktën {min_stack} bashkë")
+    return _board("LIGA", f"{month_label.capitalize()} · +15 fitore · −9 humbje", [
+        ("#", PAD + 40, "ma"), ("LOJTARI", PAD + 110, "la"), ("F - H", 830, "ma"), ("PIKË", W - PAD - 28, "ra"),
+    ], rows, row, f"{rule} · më 1 të muajit rifillon nga zero", "Ende asnjë ndeshje këtë muaj")
 
 
 # --- /scout image -------------------------------------------------------------
@@ -278,22 +279,22 @@ def render_scout(title: str, subtitle: str, players: list[dict], maps: list[tupl
     d = ImageDraw.Draw(img)
     for x in range(760, W + 400, 46):
         d.line([(x, 250), (x + 160, 0)], fill=B_PANEL, width=14)
-    d.text((PAD, 66), "IPL", font=_bs(48), fill=B_GREEN, anchor="lm")
+    d.text((PAD, 66), "APL", font=_bs(48), fill=B_ACCENT, anchor="lm")
     d.text((PAD - 4, 160), title, font=_bs(124), fill=B_TEXT, anchor="lm")
-    d.text((PAD, 242), subtitle, font=_font("Inter-SemiBold.otf", 28), fill=B_GREEN, anchor="lm")
+    d.text((PAD, 242), subtitle, font=_font("Inter-SemiBold.otf", 28), fill=B_ACCENT, anchor="lm")
 
     # player table
     X = {"liv": 470, "elo": 565, "par": 665, "vit": 765, "kd": 855, "adr": 945, "hs": 1025, "form": 1064}
     y = head_h + 6
     sf = _font("Inter-Medium.otf", 18)
-    d.text(((X["vit"] + W - PAD) / 2, y), "ULTIME 20 PARTITE", font=sf, fill=B_MUTED, anchor="ma")
+    d.text(((X["vit"] + W - PAD) / 2, y), "20 NDESHJET E FUNDIT", font=sf, fill=B_MUTED, anchor="ma")
     d.line([(X["vit"] - 40, y + 26), (W - PAD, y + 26)], fill=B_PANEL2, width=2)
     y += 36
     hf = _bs(24)
-    for label, x in [("GIOCATORE", PAD + 24), ("LIV", X["liv"]), ("ELO", X["elo"]), ("PARTITE", X["par"]),
-                     ("VITT%", X["vit"]), ("K/D", X["kd"]), ("ADR", X["adr"]), ("HS%", X["hs"]),
+    for label, x in [("LOJTARI", PAD + 24), ("NIV", X["liv"]), ("ELO", X["elo"]), ("NDESHJE", X["par"]),
+                     ("FIT%", X["vit"]), ("K/D", X["kd"]), ("ADR", X["adr"]), ("HS%", X["hs"]),
                      ("FORMA", X["form"] + 41)]:
-        d.text((x, y), label, font=hf, fill=B_MUTED, anchor="la" if label == "GIOCATORE" else "ma")
+        d.text((x, y), label, font=hf, fill=B_MUTED, anchor="la" if label == "LOJTARI" else "ma")
     y += 38
     nf, mf, num = _font("Inter-SemiBold.otf", 30), _font("Inter-Medium.otf", 20), _bs(36)
     for p in players:
@@ -327,7 +328,7 @@ def render_scout(title: str, subtitle: str, players: list[dict], maps: list[tupl
         col = LEVEL_RGB.get(lvl, B_MUTED)
         d.ellipse([X["liv"] - 22, mid - 22, X["liv"] + 22, mid + 22], outline=col, width=4)
         d.text((X["liv"], mid), str(lvl or "-"), font=_bs(28), fill=col, anchor="mm")
-        d.text((X["elo"], mid), str(p.get("elo") or "-"), font=num, fill=B_GREEN, anchor="mm")
+        d.text((X["elo"], mid), str(p.get("elo") or "-"), font=num, fill=B_TEXT, anchor="mm")
         d.text((X["par"], mid), str(p.get("matches") or "-"), font=num,
                fill=LOSS if (p.get("matches") or 0) < 100 else B_TEXT, anchor="mm")
         wr, kd = r.get("winrate", p.get("winrate")), r.get("kd", p.get("kd"))
@@ -344,12 +345,12 @@ def render_scout(title: str, subtitle: str, players: list[dict], maps: list[tupl
 
     # maps
     y += 20
-    d.text((PAD, y + 20), "MAPPE DELLA SQUADRA", font=_bs(36), fill=B_TEXT, anchor="lm")
-    d.text((W - PAD, y + 20), "vittorie in carriera · partite nelle ultime 20", font=_font("Inter-Medium.otf", 20),
+    d.text((PAD, y + 20), "HARTAT E SKUADRËS", font=_bs(36), fill=B_TEXT, anchor="lm")
+    d.text((W - PAD, y + 20), "fitore në karrierë · ndeshje në 20 të fundit", font=_font("Inter-Medium.otf", 20),
            fill=B_MUTED, anchor="rm")
     y += 58
     if not maps:
-        d.text((PAD, y + 20), "Dati sulle mappe non disponibili", font=_font("Inter-Medium.otf", 24), fill=B_MUTED, anchor="lm")
+        d.text((PAD, y + 20), "Të dhënat e hartave nuk janë të disponueshme", font=_font("Inter-Medium.otf", 24), fill=B_MUTED, anchor="lm")
     bar_x0, bar_x1 = PAD + 190, W - PAD - 360
     for name, n, wr, rec in maps:
         cy = y + 22
@@ -358,7 +359,7 @@ def render_scout(title: str, subtitle: str, players: list[dict], maps: list[tupl
         fill_w = max(18, (bar_x1 - bar_x0) * min(wr, 100) / 100)
         d.rounded_rectangle([bar_x0, cy - 9, bar_x0 + fill_w, cy + 9], radius=9, fill=_grade(wr, 55, 45))
         d.text((bar_x1 + 20, cy), f"{wr:.0f}%", font=_bs(32), fill=B_TEXT, anchor="lm")
-        d.text((bar_x1 + 100, cy), f"{rec} recenti", font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="lm")
+        d.text((bar_x1 + 100, cy), f"{rec} së fundi", font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="lm")
         tag = "BAN" if name in ban else ("PICK" if name in pick else None)
         if tag:
             tcol = LOSS if tag == "BAN" else B_GREEN
@@ -369,18 +370,18 @@ def render_scout(title: str, subtitle: str, players: list[dict], maps: list[tupl
     # tips
     if tips:
         y += 20
-        d.text((PAD, y + 20), "DA SAPERE", font=_bs(36), fill=B_TEXT, anchor="lm")
+        d.text((PAD, y + 20), "PËR T'U DITUR", font=_bs(36), fill=B_TEXT, anchor="lm")
         y += 58
         tf = _font("Inter-Medium.otf", 25)
         for t in tips:
-            d.ellipse([PAD + 6, y + 9, PAD + 16, y + 19], fill=B_GREEN)
+            d.ellipse([PAD + 6, y + 9, PAD + 16, y + 19], fill=B_ACCENT)
             d.text((PAD + 32, y + 14), _fit(d, t, tf, W - 2 * PAD - 40), font=tf, fill=B_TEXT, anchor="lm")
             y += 46
 
     fx = _faceit_mark(img, PAD, h - 50, 28)
-    d.text((fx, h - 50), "FACEIT · CS2 · BAN = le loro mappe migliori, PICK = le loro peggiori",
+    d.text((fx, h - 50), "FACEIT · CS2 · BAN = hartat e tyre më të mira, PICK = më të dobëtat",
            font=_font("Inter-Medium.otf", 22), fill=B_MUTED, anchor="lm")
-    d.rectangle([0, h - 10, W, h], fill=B_GREEN)
+    d.rectangle([0, h - 10, W, h], fill=B_ACCENT)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     buf.seek(0)
@@ -413,12 +414,12 @@ def render_prizes(month_label: str, days_left: int, prizes: list[dict], rows: li
     d = ImageDraw.Draw(img)
     for x in range(760, W + 400, 46):
         d.line([(x, 250), (x + 160, 0)], fill=B_PANEL, width=14)
-    d.text((PAD, 66), "IPL", font=_bs(48), fill=B_GREEN, anchor="lm")
-    d.text((PAD - 4, 160), "PREMI", font=_bs(124), fill=B_TEXT, anchor="lm")
-    left = ("ultimo giorno!" if days_left <= 0 else "finisce domani" if days_left == 1
-            else f"finisce tra {days_left} giorni")
-    d.text((PAD, 242), f"League di {month_label} · {left}", font=_font("Inter-SemiBold.otf", 30),
-           fill=B_GREEN, anchor="lm")
+    d.text((PAD, 66), "APL", font=_bs(48), fill=B_ACCENT, anchor="lm")
+    d.text((PAD - 4, 160), "ÇMIMET", font=_bs(124), fill=B_TEXT, anchor="lm")
+    left = ("dita e fundit!" if days_left <= 0 else "mbaron nesër" if days_left == 1
+            else f"mbaron pas {days_left} ditësh")
+    d.text((PAD, 242), f"Liga e {month_label} · {left}", font=_font("Inter-SemiBold.otf", 30),
+           fill=B_ACCENT, anchor="lm")
 
     xs = {2: PAD, 1: PAD + col_w + gap, 3: PAD + 2 * (col_w + gap)}
     hold_font = _font("Inter-SemiBold.otf", 22)
@@ -430,7 +431,7 @@ def render_prizes(month_label: str, days_left: int, prizes: list[dict], rows: li
         cx = (x0 + x1) / 2
         d.rounded_rectangle([x0, y0, x1, y1], radius=20, fill=B_PANEL2 if n == 1 else B_PANEL,
                             outline=col, width=4 if n == 1 else 2)
-        d.text((cx, y0 + 58), f"{n}°", font=_bs(76), fill=col, anchor="mm")
+        d.text((cx, y0 + 58), f"#{n}", font=_bs(76), fill=col, anchor="mm")
         # picture area
         box_y, box_h = y0 + 110, 170
         pic = pictures.get(n)
@@ -450,25 +451,25 @@ def render_prizes(month_label: str, days_left: int, prizes: list[dict], rows: li
         d.rounded_rectangle([x0 + 18, hy - 24, x1 - 18, hy + 24], radius=24, fill=B_BG)
         if len(rows) >= n:
             r = rows[n - 1]
-            who, wcol = f"{r['nickname']} · {r['points']} pt", B_GREEN
+            who, wcol = f"{r['nickname']} · {r['points']} pt", B_ACCENT
         else:
-            who, wcol = "posto libero", B_MUTED
+            who, wcol = "vend i lirë", B_MUTED
         d.text((cx, hy), _fit(d, who, hold_font, col_w - 70), font=hold_font, fill=wcol, anchor="mm")
 
     if rules:
         ry = top + card_h + max(lift.values()) + 40
         d.rounded_rectangle([PAD, ry, W - PAD, ry + rules_h], radius=20, fill=B_PANEL)
-        d.text((PAD + 32, ry + 48), "COME FUNZIONA", font=_bs(38), fill=B_TEXT, anchor="lm")
+        d.text((PAD + 32, ry + 48), "SI FUNKSIONON", font=_bs(38), fill=B_TEXT, anchor="lm")
         ly = ry + 106
         for line in rules:
-            d.ellipse([PAD + 34, ly - 6, PAD + 46, ly + 6], fill=B_GREEN)
+            d.ellipse([PAD + 34, ly - 6, PAD + 46, ly + 6], fill=B_ACCENT)
             d.text((PAD + 64, ly), _fit(d, line, rule_font, W - 2 * PAD - 96), font=rule_font, fill=B_TEXT, anchor="lm")
             ly += 50
 
     fx = _faceit_mark(img, PAD, h - 50, 28)
-    d.text((fx, h - 50), "FACEIT · CS2 · si aggiorna da sola", font=_font("Inter-Medium.otf", 22),
+    d.text((fx, h - 50), "FACEIT · CS2 · përditësohet vetë", font=_font("Inter-Medium.otf", 22),
            fill=B_MUTED, anchor="lm")
-    d.rectangle([0, h - 10, W, h], fill=B_GREEN)
+    d.rectangle([0, h - 10, W, h], fill=B_ACCENT)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     buf.seek(0)

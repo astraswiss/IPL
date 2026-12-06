@@ -4,6 +4,7 @@ sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]
 os.environ.update(DISCORD_TOKEN="x", FACEIT_API_KEY="y", DB_PATH="/tmp/t_prizes.db")
 if os.path.exists("/tmp/t_prizes.db"): os.remove("/tmp/t_prizes.db")
 import bot
+from server_layout import CH
 G = 1
 edits = []
 class Msg:
@@ -13,7 +14,7 @@ class Msg:
         f = attachments[0]; data = f.fp.read(); edits.append((f.filename, data))
 sent = []
 class Chan:
-    id = 55; name = "premi"
+    id = 55; name = CH["premi"]
     async def fetch_message(self, mid):
         if mid != 77: raise bot.discord.NotFound(type("R", (), {"status": 404, "reason": "x"})(), "gone")
         return Msg()

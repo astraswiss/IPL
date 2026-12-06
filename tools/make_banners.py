@@ -1,7 +1,7 @@
 """Generate the channel banners in banners/ (run: python3 tools/make_banners.py).
 
-Static PNG banners 1200x400 for most channels, an animated GIF for #benvenuto.
-Brand: green #2EE59D on dark green #0B1A12, Big Shoulders Display Black.
+Static PNG banners 1200x400 for most channels, an animated GIF for the welcome room.
+Brand APL: red #E63946 on red so dark it is almost black #140A0B, Big Shoulders Display Black.
 """
 from functools import lru_cache
 from pathlib import Path
@@ -13,11 +13,11 @@ OUT = ROOT / "banners"
 FONT = ROOT / "fonts" / "BigShouldersDisplay.ttf"
 INTER = ROOT / "fonts" / "Inter-SemiBold.otf"
 W, H = 1200, 400
-BG = (11, 26, 18)
-PANEL = (16, 38, 26)
-GREEN = (46, 229, 157)
-TEXT = (232, 245, 236)
-MUTED = (120, 150, 132)
+BG = (20, 8, 10)
+PANEL = (38, 14, 17)
+GREEN = (230, 57, 70)   # brand accent (name kept from the first, green, version)
+TEXT = (245, 234, 235)
+MUTED = (168, 128, 132)
 
 
 @lru_cache(maxsize=128)
@@ -38,7 +38,7 @@ def base():
     for x in range(760, W + 400, 46):
         d.line([(x, H), (x + 260, 0)], fill=PANEL, width=14)
     d.rectangle([0, H - 8, W, H], fill=GREEN)
-    d.text((70, 70), "IPL", font=bs(48), fill=GREEN, anchor="lm")
+    d.text((70, 70), "APL", font=bs(48), fill=GREEN, anchor="lm")
     return img, d
 
 
@@ -107,6 +107,7 @@ def mix(c, a):
 
 def welcome_gif():
     frames, fps, total = [], 20, 3.2
+    tx = 70 + ImageDraw.Draw(Image.new("RGB", (1, 1))).textlength("APL", font=bs(250)) + 44
     for k in range(int(fps * total)):
         t = k / fps
         img = Image.new("RGB", (W, H), BG)
@@ -117,11 +118,11 @@ def welcome_gif():
         bar = ease(t / 0.7)
         d.rectangle([0, H - 8, W * bar, H], fill=GREEN)
         q = ease((t - 0.1) / 0.6)
-        d.text((70, 200), "IPL", font=bs(int(250 * (0.85 + 0.15 * q))), fill=mix(GREEN, q), anchor="lm")
+        d.text((70, 200), "APL", font=bs(int(250 * (0.85 + 0.15 * q))), fill=mix(GREEN, q), anchor="lm")
         p = ease((t - 0.5) / 0.6)
-        d.text((390 + (1 - p) * 40, 178), "BENVENUTO", font=bs(112), fill=mix(TEXT, p), anchor="lm")
+        d.text((tx + (1 - p) * 40, 178), "MIRË SE VINI", font=bs(104), fill=mix(TEXT, p), anchor="lm")
         s = ease((t - 0.95) / 0.6)
-        d.text((396, 262), "La league italiana di CS2 su FACEIT", font=inter(34), fill=mix(GREEN, s), anchor="lm")
+        d.text((tx + 6, 262), "Liga shqiptare e CS2 në FACEIT", font=inter(34), fill=mix(GREEN, s), anchor="lm")
         frames.append(img.quantize(colors=48, method=Image.Quantize.MEDIANCUT))
     # hold the last frame, then loop
     durations = [int(1000 / fps)] * (len(frames) - 1) + [3500]
@@ -132,10 +133,9 @@ def welcome_gif():
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     welcome_gif()
-    static("regole", "REGOLE", "Leggile prima di entrare", icon_rules)
-    static("verifica", "VERIFICA", "Accedi con FACEIT ed entra in pochi secondi", icon_check)
-    static("annunci", "ANNUNCI", "Le novità ufficiali di IPL", icon_megaphone)
-    static("premi", "PREMI", "Chi chiude il mese in cima vince", icon_gift)
-    static("partite", "PARTITE", "Il referto di ogni partita dei membri", icon_bars)
+    static("regole", "RREGULLAT", "Lexoji para se të hysh", icon_rules)
+    static("verifica", "VERIFIKIMI", "Hyr me FACEIT dhe je brenda për pak sekonda", icon_check)
+    static("annunci", "NJOFTIME", "Të rejat zyrtare të APL", icon_megaphone)
+    static("partite", "NDESHJET", "Raporti i çdo ndeshjeje të anëtarëve", icon_bars)
     for f in sorted(OUT.iterdir()):
         print(f.name, f.stat().st_size // 1024, "KiB")

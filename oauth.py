@@ -109,7 +109,7 @@ def _logo_uri() -> str:
 
 LOGO = _logo_uri()
 
-PAGE = """<!doctype html><html lang="it"><head><meta charset="utf-8">
+PAGE = """<!doctype html><html lang="sq"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
 <style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#121419;color:#eceef3;
 font-family:system-ui,-apple-system,Segoe UI,sans-serif}}.c{{max-width:420px;padding:32px;text-align:center}}
@@ -134,16 +134,16 @@ def make_app(on_verified) -> web.Application:
         state = request.query.get("state", "")
         pending = _pending.pop(state, None)
         if not pending or pending["expires"] < time.time():
-            return _page("Link scaduto", "Torna su Discord e clicca di nuovo il pulsante.", False)
+            return _page("Linku ka skaduar", "Kthehu në Discord dhe kliko përsëri butonin.", False)
         if "error" in request.query or "code" not in request.query:
-            return _page("Accesso annullato", "Torna su Discord e riprova quando vuoi.", False)
+            return _page("Hyrja u anulua", "Kthehu në Discord dhe provo përsëri kur të duash.", False)
         try:
             user = await _exchange(request.query["code"], pending["verifier"])
             ok, msg = await on_verified(pending["guild_id"], pending["user_id"], user["player_id"], user["nickname"])
         except Exception:
             log.exception("FACEIT login failed")
-            return _page("Qualcosa è andato storto", "Riprova tra poco. Se continua, avvisa lo staff.", False)
-        return _page("Verificato! ✅" if ok else "Non riuscito", msg, ok)
+            return _page("Diçka shkoi keq", "Provo përsëri pas pak. Nëse vazhdon, njofto stafin.", False)
+        return _page("U verifikove! ✅" if ok else "Nuk u arrit", msg, ok)
 
     async def health(_request):
         return web.Response(text="ok")

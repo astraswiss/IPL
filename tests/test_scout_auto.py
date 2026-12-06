@@ -41,12 +41,12 @@ async def main():
     print("ongoing -> image")
     state["ongoing"] = None
     await bot.scout_cmd.callback(inter(111), None)
-    assert "Non sei in nessuna partita in corso" in out[-1][0]; print(out[-1][0])
+    assert "Nuk je në asnjë ndeshje që po luhet" in out[-1][0]; print(out[-1][0])
     state["ongoing"], state["status"] = MID, "FINISHED"
     await bot.scout_cmd.callback(inter(111), None)
-    assert "Non sei in nessuna partita in corso" in out[-1][0]
+    assert "Nuk je në asnjë ndeshje që po luhet" in out[-1][0]
     await bot.scout_cmd.callback(inter(222), None)
-    assert "verificati" in out[-1][0] and out[-1][1].get("ephemeral")
+    assert "verifikohu" in out[-1][0] and out[-1][1].get("ephemeral")
     # with a link it still works on finished matches
     await bot.scout_cmd.callback(inter(222), f"https://www.faceit.com/it/cs2/room/{MID}")
     assert out[-1][1] is not None

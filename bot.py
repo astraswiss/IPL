@@ -1,12 +1,12 @@
-"""IPL bot: FACEIT CS2 community bot (all user-facing text in Italian).
+"""APL bot: FACEIT CS2 community bot (all user-facing text in Albanian).
 
 Commands:
-  /collega           login link to verify with FACEIT (the only way to link an account)
-  /scollega [utente] unlink (staff can unlink others)
-  /ultima            report of your latest match
-  /scout stanza      scout the opponents of a match room
-  /league            this month's league table
-  /setupserver       (admin) wipe and rebuild the whole server
+  /lidh                 login link to verify with FACEIT (the only way to link an account)
+  /shkeput [anetari]    unlink (the founder can unlink others)
+  /fundit               report of your latest match
+  /scout [linku]        scout the opponents of a match room
+  /liga                 this month's league table
+  /rindertoserverin     (admin) wipe and rebuild the whole server
 """
 import asyncio
 import hashlib
@@ -27,6 +27,7 @@ from db import DB
 import oauth
 import scout
 import server_layout
+from server_layout import CH
 import smurf
 from roles import apply_level, ensure_roles, role_name
 from faceit import Faceit, FaceitError, parse_stats
@@ -105,20 +106,20 @@ async def build_report(guild_id: int, match_id: str):
                 our_points = pts          # shown on the image
             else:                         # members on the other team too: say it in text
                 who = ", ".join(p["nickname"] for p in members)
-                league_text += f"\n🏅 League: **{pts:+d}** punti per {who}"
+                league_text += f"\n🏅 Liga: **{pts:+d}** pikë për {who}"
     png = render_card({"map": m["map"], "score": score, "won": won, "league": our_points}, teams, mvp)
 
     view = discord.ui.View()
     view.add_item(discord.ui.Button(
-        label="Apri la partita", style=discord.ButtonStyle.link,
-        url=f"https://www.faceit.com/it/cs2/room/{match_id}",
+        label="Hap ndeshjen", style=discord.ButtonStyle.link,
+        url=f"https://www.faceit.com/en/cs2/room/{match_id}",
     ))
     content = " ".join(f"<@{p['user_id']}>" for p in ours)
     for p, ev in smurfs:
         content += (
-            f"\n🕵️ **Probabile smurf: {p['nickname']}** · {ev['matches']} partite su FACEIT, "
-            f"livello {ev['level']}, {ev['winrate']:.0f}% di vittorie, K/D medio {ev['avg_kd']:.2f} "
-            f"(in questa partita {ev['match_kd']:.2f}) · <https://www.faceit.com/it/players/{p['nickname']}>"
+            f"\n🕵️ **Smurf i mundshëm: {p['nickname']}** · {ev['matches']} ndeshje në FACEIT, "
+            f"niveli {ev['level']}, {ev['winrate']:.0f}% fitore, K/D mesatar {ev['avg_kd']:.2f} "
+            f"(në këtë ndeshje {ev['match_kd']:.2f}) · <https://www.faceit.com/en/players/{p['nickname']}>"
         )
     content += league_text
     opponents = [p for p in everyone if p["team_id"] != our_team]
@@ -301,21 +302,21 @@ async def send_login_link(inter: discord.Interaction):
     """Ephemeral message with the personal 'Login with FACEIT' button (the only way to link)."""
     if not oauth.enabled():
         await inter.response.send_message(
-            "La verifica con FACEIT non è ancora attiva. Riprova più tardi o avvisa lo staff.", ephemeral=True)
+            "Verifikimi me FACEIT nuk është ende aktiv. Provo më vonë ose njofto stafin.", ephemeral=True)
         return
     try:
         url = await oauth.login_url(inter.guild_id, inter.user.id)
     except Exception:
         log.exception("could not build FACEIT login url")
-        await inter.response.send_message("Il login FACEIT non è raggiungibile in questo momento, riprova tra poco.", ephemeral=True)
+        await inter.response.send_message("Hyrja në FACEIT nuk është e disponueshme tani, provo përsëri pas pak.", ephemeral=True)
         return
     view = discord.ui.View()
-    view.add_item(discord.ui.Button(label="Accedi con FACEIT", emoji=faceit_emoji(inter.guild, "🔐"),
+    view.add_item(discord.ui.Button(label="Hyr me FACEIT", emoji=faceit_emoji(inter.guild, "🔐"),
                                     style=discord.ButtonStyle.link, url=url))
     await inter.response.send_message(
-        "## 👇 Ultimo passo: tocca **Accedi con FACEIT**\n"
-        "Si apre la pagina di FACEIT: accedi, premi **Continua** e torna qui. Sei dentro in automatico.\n"
-        "-# Il pulsante è solo tuo e funziona per 15 minuti.",
+        "## 👇 Hapi i fundit: shtyp **Hyr me FACEIT**\n"
+        "Hapet faqja e FACEIT: hyr në llogari, shtyp **Continue** dhe kthehu këtu. Je brenda automatikisht.\n"
+        "-# Butoni është vetëm për ty dhe vlen 15 minuta.",
         view=view, ephemeral=True)
 
 
@@ -323,7 +324,7 @@ async def on_faceit_verified(guild_id: int, user_id: int, player_id: str, nickna
     """Called by the web server after a successful FACEIT login."""
     guild = client.get_guild(guild_id)
     if guild is None:
-        return False, "Server non trovato."
+        return False, "Serveri nuk u gjet."
     try:
         player = await faceit.player_by_id(player_id) or {}
     except FaceitError:
@@ -346,7 +347,7 @@ async def on_faceit_verified(guild_id: int, user_id: int, player_id: str, nickna
     try:
         member = guild.get_member(user_id) or await guild.fetch_member(user_id)
     except discord.NotFound:
-        return False, "Non sei più nel server Discord."
+        return False, "Nuk je më në serverin e Discord."
     member_role = _role(guild, "member") if any(r["key"] == "member" for r in server_layout.ROLES) else None
     try:
         if member_role and member_role not in member.roles:
@@ -361,8 +362,8 @@ async def on_faceit_verified(guild_id: int, user_id: int, player_id: str, nickna
     await refresh_member_level(guild_id, user_id, (cs2 or {}).get("skill_level"))
     asyncio.create_task(_refresh_boards_soon(guild_id))
     if not cs2:
-        return True, f"Ciao {nickname}! Verificato, ma il tuo account non ha ancora partite CS2 su FACEIT."
-    return True, f"Ciao {nickname}! Sei verificato. Torna su Discord: il server è tutto tuo. 🎯"
+        return True, f"Përshëndetje {nickname}! U verifikove, por llogaria jote nuk ka ende ndeshje CS2 në FACEIT."
+    return True, f"Përshëndetje {nickname}! U verifikove. Kthehu në Discord: serveri është i gjithi yti. 🎯"
 
 
 class LinkView(discord.ui.View):
@@ -370,51 +371,52 @@ class LinkView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
 
-    @discord.ui.button(label="Collega FACEIT", style=discord.ButtonStyle.primary,
+    @discord.ui.button(label="Lidh FACEIT", style=discord.ButtonStyle.primary,
                        emoji="🔗", custom_id="faceitbot:link")
     async def link_button(self, inter: discord.Interaction, _button: discord.ui.Button):
         await send_login_link(inter)
 
 
-@tree.command(name="collega", description="Collega il tuo account FACEIT con il login ufficiale")
+@tree.command(name="lidh", description="Lidh llogarinë tënde FACEIT me hyrjen zyrtare")
 async def collega(inter: discord.Interaction):
     await send_login_link(inter)
 
 
-@tree.command(name="scollega", description="Scollega il tuo account FACEIT (il fondatore può scollegare altri)")
-@app_commands.describe(utente="Solo fondatore: l'utente da scollegare")
+@tree.command(name="shkeput", description="Shkëput llogarinë tënde FACEIT (themeluesi mund të shkëpusë të tjerët)")
+@app_commands.rename(utente="anetari")
+@app_commands.describe(utente="Vetëm themeluesi: anëtari që do shkëputet")
 async def scollega(inter: discord.Interaction, utente: discord.Member | None = None):
     target = utente or inter.user
     if target.id != inter.user.id and not inter.user.guild_permissions.manage_guild:
-        await inter.response.send_message("Solo il fondatore può scollegare altri utenti.", ephemeral=True)
+        await inter.response.send_message("Vetëm themeluesi mund të shkëpusë anëtarë të tjerë.", ephemeral=True)
         return
     await inter.response.defer(ephemeral=True)
     ok = db.unlink(inter.guild_id, target.id)
     if ok:
         await refresh_member_level(inter.guild_id, target.id, None)
     await inter.followup.send(
-        f"{target.mention} è stato scollegato." if ok else f"{target.mention} non era collegato.", ephemeral=True
+        f"{target.mention} u shkëput." if ok else f"{target.mention} nuk ishte i lidhur.", ephemeral=True
     )
 
 
-@tree.command(name="ultima", description="Il referto della tua ultima partita FACEIT")
+@tree.command(name="fundit", description="Raporti i ndeshjes tënde të fundit në FACEIT")
 async def ultima(inter: discord.Interaction):
     await inter.response.defer()
     links = {uid: pid for uid, pid, _ in db.guild_links(inter.guild_id)}
     pid = links.get(inter.user.id)
     if not pid:
-        await inter.followup.send("Prima collega il tuo account con `/collega`.")
+        await inter.followup.send("Fillimisht lidh llogarinë tënde me `/lidh`.")
         return
     recent = await faceit.recent_matches(pid, limit=1)
     if not recent:
-        await inter.followup.send("Non ho trovato partite.")
+        await inter.followup.send("Nuk gjeta asnjë ndeshje.")
         return
     report = await build_report(inter.guild_id, recent[0]["match_id"])
     if report and report != WAIT:
         report.pop("meta", None)
         await inter.followup.send(**report)
     else:
-        await inter.followup.send("Le statistiche non sono ancora disponibili, riprova tra qualche minuto.")
+        await inter.followup.send("Statistikat nuk janë ende gati, provo përsëri pas disa minutash.")
 
 
 async def refresh_member_level(guild_id: int, user_id: int, level: int | None):
@@ -557,19 +559,20 @@ async def _safe_leaderboard(guild_id: int):
             log.exception("leaderboard refresh failed in %s", guild_id)
 
 
-@tree.command(name="scout", description="Analizza gli avversari di una partita FACEIT prima del veto")
-@app_commands.describe(stanza="Link della match room FACEIT. Se lo lasci vuoto cerco la tua partita in corso")
+@tree.command(name="scout", description="Analizon kundërshtarët e një ndeshjeje FACEIT para veto-s")
+@app_commands.rename(stanza="linku")
+@app_commands.describe(stanza="Linku i match room-it në FACEIT. Nëse e lë bosh, gjej ndeshjen tënde që po luhet")
 async def scout_cmd(inter: discord.Interaction, stanza: str | None = None):
     if stanza:
         match_id = scout.match_id_from(stanza)
         if not match_id:
-            await inter.response.send_message("Questo non sembra il link di una match room FACEIT.", ephemeral=True)
+            await inter.response.send_message("Ky nuk duket si link i një match room-i në FACEIT.", ephemeral=True)
             return
     else:
         player_id = db.player_of(inter.guild_id, inter.user.id)
         if not player_id:
             await inter.response.send_message(
-                "Prima verificati con FACEIT con `/collega`, oppure incolla il link della match room.",
+                "Fillimisht verifikohu me FACEIT me `/lidh`, ose ngjit linkun e match room-it.",
                 ephemeral=True)
             return
         match_id = None
@@ -584,11 +587,11 @@ async def scout_cmd(inter: discord.Interaction, stanza: str | None = None):
             details = None
     if not stanza and (not details or (details.get("status") or "").upper() in ("FINISHED", "CANCELLED", "ABORTED")):
         await inter.followup.send(
-            "Non sei in nessuna partita in corso su FACEIT. Entra nella match room e riprova, "
-            "oppure scrivi `/scout` con il link della stanza.")
+            "Nuk je në asnjë ndeshje që po luhet në FACEIT. Hyr në match room dhe provo përsëri, "
+            "ose shkruaj `/scout` me linkun e match room-it.")
         return
     if not details:
-        await inter.followup.send("Non trovo questa partita su FACEIT.")
+        await inter.followup.send("Nuk e gjej këtë ndeshje në FACEIT.")
         return
     factions = details.get("teams") or {}
     linked = {pid for _, pid, _ in db.guild_links(inter.guild_id)}
@@ -611,21 +614,21 @@ async def scout_cmd(inter: discord.Interaction, stanza: str | None = None):
         groups = scout.parties(players)
         party_of = {nick: "ABC"[i] for i, (members, _) in enumerate(groups[:3]) for nick in members}
         avg_elo = sum(p["elo"] or 0 for p in players) / len(players)
-        team_name = factions[f].get("name") or f"Squadra {n}"
+        team_name = factions[f].get("name") or f"Skuadra {n}"
         if mine:
-            title, sub = "SCOUT", f"Avversari · {team_name} · elo medio {avg_elo:.0f}"
+            title, sub = "SCOUT", f"Kundërshtarët · {team_name} · elo mesatar {avg_elo:.0f}"
         else:
-            title, sub = f"SCOUT · SQUADRA {n}", f"{team_name} · elo medio {avg_elo:.0f}"
+            title, sub = f"SCOUT · SKUADRA {n}", f"{team_name} · elo mesatar {avg_elo:.0f}"
         png = await asyncio.to_thread(render_scout, title, sub, players, tm, ban, pick,
                                       scout.notes(players, groups), party_of)
         files.append(discord.File(png, filename=f"scout-{n}.png"))
     if not files:
-        await inter.followup.send("Non riesco a caricare le statistiche degli avversari, riprova tra poco.")
+        await inter.followup.send("Nuk arrij të ngarkoj statistikat e kundërshtarëve, provo përsëri pas pak.")
         return
     view = discord.ui.View()
-    view.add_item(discord.ui.Button(label="Apri la match room", emoji=faceit_emoji(inter.guild, "🎮"),
+    view.add_item(discord.ui.Button(label="Hap match room-in", emoji=faceit_emoji(inter.guild, "🎮"),
                                     style=discord.ButtonStyle.link,
-                                    url=f"https://www.faceit.com/it/cs2/room/{match_id}"))
+                                    url=f"https://www.faceit.com/en/cs2/room/{match_id}"))
     await inter.followup.send(files=files, view=view)
 
 
@@ -636,13 +639,13 @@ def league_rows(guild: discord.Guild, month: str) -> list[dict]:
         if not still_member(guild, uid):
             continue
         member = guild.get_member(uid)
-        rows.append({"nickname": names.get(uid) or (member.display_name if member else "sconosciuto"),
+        rows.append({"nickname": names.get(uid) or (member.display_name if member else "i panjohur"),
                      "points": pts, "wins": w, "losses": l, "user_id": uid})
     return rows
 
 
-MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto",
-        "settembre", "ottobre", "novembre", "dicembre"]
+MESI = ["janar", "shkurt", "mars", "prill", "maj", "qershor", "korrik", "gusht",
+        "shtator", "tetor", "nëntor", "dhjetor"]
 
 
 def month_label(month: str) -> str:
@@ -671,7 +674,7 @@ async def update_prize_board(guild: discord.Guild):
     """Attach the podium image (prizes + who is on the podium now) to the bot's #premi message."""
     if not server_layout.PRIZE_LIST:
         return
-    chan = discord.utils.get(guild.text_channels, name="premi")
+    chan = discord.utils.get(guild.text_channels, name=CH["premi"])
     if chan is None:
         return
     rec = db.content_msg(guild.id, chan.id)
@@ -729,17 +732,18 @@ async def update_league_board(guild: discord.Guild):
         db.drop_league_board(guild.id)
 
 
-@tree.command(name="punti", description="Solo fondatore: aggiungi o togli punti league a un membro")
-@app_commands.describe(utente="Il membro", punti="Punti da aggiungere (negativo per togliere)", motivo="Perché")
+@tree.command(name="pike", description="Vetëm themeluesi: shto ose hiq pikë lige një anëtari")
+@app_commands.rename(utente="anetari", punti="pike", motivo="arsyeja")
+@app_commands.describe(utente="Anëtari", punti="Pikët që shtohen (me minus për t'i hequr)", motivo="Pse")
 @app_commands.default_permissions(manage_guild=True)
 async def punti(inter: discord.Interaction, utente: discord.Member, punti: int, motivo: str):
     month = time.strftime("%Y-%m")
     db.league_bonus(inter.guild_id, month, utente.id, punti)
     await inter.response.send_message(
-        f"{punti:+d} punti a {utente.mention} per {month_label(month)}. Motivo: {motivo}", ephemeral=True)
-    staff = discord.utils.get(inter.guild.text_channels, name="staff-chat")
+        f"{punti:+d} pikë për {utente.mention} në ligën e {month_label(month)}. Arsyeja: {motivo}", ephemeral=True)
+    staff = discord.utils.get(inter.guild.text_channels, name=CH["staff-chat"])
     if staff:
-        await staff.send(f"📝 {inter.user.mention} ha dato **{punti:+d} punti** a {utente.mention}. Motivo: {motivo}")
+        await staff.send(f"📝 {inter.user.mention} i dha **{punti:+d} pikë** {utente.mention}. Arsyeja: {motivo}")
     try:
         await update_league_board(inter.guild)
     except Exception:
@@ -763,8 +767,9 @@ async def daily_backup():
         os.remove(os.path.join(BACKUP_DIR, old))
 
 
-@tree.command(name="rank", description="La posizione in league ed elo, tua o di un altro membro (solo tu la vedi)")
-@app_commands.describe(utente="Il membro da guardare (lascia vuoto per te)")
+@tree.command(name="rank", description="Pozicioni në ligë dhe në elo, yti ose i një anëtari tjetër (e sheh vetëm ti)")
+@app_commands.rename(utente="anetari")
+@app_commands.describe(utente="Anëtari që do të shohësh (lëre bosh për veten)")
 async def rank(inter: discord.Interaction, utente: discord.Member | None = None):
     await inter.response.defer(ephemeral=True)
     gid = inter.guild_id
@@ -772,26 +777,26 @@ async def rank(inter: discord.Interaction, utente: discord.Member | None = None)
     uid = inter.user.id if self_check else utente.id
     player_id = db.player_of(gid, uid)
     if not player_id:
-        msg = ("Prima verificati con FACEIT con `/collega`." if self_check
-               else f"{utente.display_name} non ha ancora collegato FACEIT.")
+        msg = ("Fillimisht verifikohu me FACEIT me `/lidh`." if self_check
+               else f"{utente.display_name} nuk e ka lidhur ende FACEIT.")
         await inter.followup.send(msg, ephemeral=True)
         return
     month = time.strftime("%Y-%m")
     rows = league_rows(inter.guild, month)
     nick = next((n for u, _, n in db.guild_links(gid) if u == uid), None) or (utente.display_name if utente else "")
-    title = "Le tue classifiche" if self_check else f"Le classifiche di {nick}"
+    title = "Renditjet e tua" if self_check else f"Renditjet e {nick}"
     lines = [f"## {title} · {month_label(month)}"]
     pos = next((i for i, r in enumerate(rows, start=1) if r["user_id"] == uid), None)
     if pos:
         r = rows[pos - 1]
-        lines.append(f"**League:** {pos}° su {len(rows)} · **{r['points']} punti** · {r['wins']} V – {r['losses']} S")
+        lines.append(f"**Liga:** vendi {pos} nga {len(rows)} · **{r['points']} pikë** · {r['wins']} F – {r['losses']} H")
         if pos > 1:
             gap = rows[pos - 2]["points"] - r["points"]
-            verb = "Ti mancano" if self_check else "Gli mancano"
-            lines.append(f"{verb} **{gap + 1} punti** per superare {rows[pos - 2]['nickname']}.")
+            verb = "Të duhen edhe" if self_check else "I duhen edhe"
+            lines.append(f"{verb} **{gap + 1} pikë** për të kaluar {rows[pos - 2]['nickname']}.")
     else:
-        lines.append("**League:** nessuna partita questo mese." +
-                     (" Gioca su FACEIT e i punti arrivano da soli." if self_check else ""))
+        lines.append("**Liga:** asnjë ndeshje këtë muaj." +
+                     (" Luaj në FACEIT dhe pikët vijnë vetë." if self_check else ""))
     ranking = elo_ranking.get(gid)
     if ranking is None:
         try:
@@ -801,11 +806,11 @@ async def rank(inter: discord.Interaction, utente: discord.Member | None = None)
         ranking = elo_ranking.get(gid, [])
     epos = next((i for i, (u, _) in enumerate(ranking, start=1) if u == uid), None)
     if epos:
-        lines.append(f"**Elo:** {epos}° su {len(ranking)} · **{ranking[epos - 1][1]} elo**")
+        lines.append(f"**Elo:** vendi {epos} nga {len(ranking)} · **{ranking[epos - 1][1]} elo**")
     await inter.followup.send("\n".join(lines), ephemeral=True)
 
 
-@tree.command(name="league", description="La classifica della league del mese: +15 a vittoria, -9 a sconfitta")
+@tree.command(name="liga", description="Renditja e ligës së muajit: +15 për fitore, -9 për humbje")
 async def league(inter: discord.Interaction):
     await inter.response.defer()
     month = time.strftime("%Y-%m")
@@ -836,29 +841,29 @@ async def league_month_end():
             continue
         rows = league_rows(guild, prev)
         png = render_league(guild.name, month_label(prev), rows, db.min_stack(guild_id))
-        text = f"🏆 **La league di {month_label(prev)} è finita!**"
+        text = f"🏆 **Liga e {month_label(prev)} mbaroi!**"
         if rows:
-            text += f"\n🥇 <@{rows[0]['user_id']}> con **{rows[0]['points']} punti**"
+            text += f"\n🥇 <@{rows[0]['user_id']}> me **{rows[0]['points']} pikë**"
             if len(rows) > 1:
-                text += f"\n🥈 <@{rows[1]['user_id']}> con {rows[1]['points']} punti"
+                text += f"\n🥈 <@{rows[1]['user_id']}> me {rows[1]['points']} pikë"
             if len(rows) > 2:
-                text += f"\n🥉 <@{rows[2]['user_id']}> con {rows[2]['points']} punti"
-            text += "\nComplimenti! Lo staff vi contatterà per i premi. La nuova league è già iniziata. 🎯"
-        prizes = discord.utils.get(guild.text_channels, name="premi")
+                text += f"\n🥉 <@{rows[2]['user_id']}> me {rows[2]['points']} pikë"
+            text += "\nUrime! Stafi do t'ju kontaktojë për çmimet. Liga e re ka filluar tashmë. 🎯"
+        prizes = discord.utils.get(guild.text_channels, name=CH["premi"])
         await (prizes or channel).send(text, file=discord.File(_copy(png), filename="league-finale.png"))
         # Archive: the final standings of every month in #storico-league, and a copy to the founder
-        archive = discord.utils.get(guild.text_channels, name="storico-league")
+        archive = discord.utils.get(guild.text_channels, name=CH["storico-league"])
         if archive:
             try:
-                await archive.send(f"## 📁 League di {month_label(prev)}",
+                await archive.send(f"## 📁 Liga e {month_label(prev)}",
                                    file=discord.File(_copy(png), filename=f"league-{prev}.png"))
             except discord.HTTPException as ex:
                 log.warning("could not post to #storico-league: %s", ex)
         try:
             owner = guild.owner or await guild.fetch_member(guild.owner_id)
-            lines = [f"📁 Classifica finale della league di **{month_label(prev)}** su **{guild.name}**."]
+            lines = [f"📁 Renditja përfundimtare e ligës së **{month_label(prev)}** në **{guild.name}**."]
             for i, r in enumerate(rows[:3], start=1):
-                lines.append(f"{i}° {r['nickname']} · {r['points']} punti ({r['wins']} V – {r['losses']} S)")
+                lines.append(f"{i}. {r['nickname']} · {r['points']} pikë ({r['wins']} F – {r['losses']} H)")
             await owner.send("\n".join(lines), file=discord.File(_copy(png), filename=f"league-{prev}.png"))
         except (discord.HTTPException, AttributeError) as ex:
             log.warning("could not DM the final standings to the founder: %s", ex)
@@ -880,15 +885,15 @@ class VerifyView(discord.ui.View):
         if emoji is not None:
             self.verify.emoji = emoji
 
-    @discord.ui.button(label="Verificati con FACEIT", emoji="✅", style=discord.ButtonStyle.success,
+    @discord.ui.button(label="Verifikohu me FACEIT", emoji="✅", style=discord.ButtonStyle.success,
                        custom_id="setup:verify")
     async def verify(self, inter: discord.Interaction, _b: discord.ui.Button):
         role = _role(inter.guild, "member")
         if role is None:
-            await inter.response.send_message("Il ruolo Membro non esiste: avvisa lo staff.", ephemeral=True)
+            await inter.response.send_message("Roli Anëtar nuk ekziston: njofto stafin.", ephemeral=True)
             return
         if role in inter.user.roles and db.player_of(inter.guild_id, inter.user.id):
-            await inter.response.send_message("Sei già verificato! 👍", ephemeral=True)
+            await inter.response.send_message("Je verifikuar tashmë! 👍", ephemeral=True)
             return
         await send_login_link(inter)
 
@@ -928,39 +933,40 @@ class ConfirmRebuild(discord.ui.View):
     async def interaction_check(self, inter: discord.Interaction) -> bool:
         return inter.user.id == self.author_id
 
-    @discord.ui.button(label="Sì, cancella e ricrea tutto", style=discord.ButtonStyle.danger, emoji="⚠️")
+    @discord.ui.button(label="Po, fshi dhe rikrijo gjithçka", style=discord.ButtonStyle.danger, emoji="⚠️")
     async def confirm(self, inter: discord.Interaction, _b: discord.ui.Button):
         self.stop()
-        await inter.response.edit_message(content="⏳ Ricostruisco il server, ci vuole circa un minuto…", view=None)
+        await inter.response.edit_message(content="⏳ Po e rindërtoj serverin, duhet rreth një minutë…", view=None)
         try:
             summary = await rebuild_server(inter.guild, inter.user, self.name)
         except discord.HTTPException as ex:
             log.exception("rebuild failed")
-            summary = f"❌ Qualcosa è andato storto: {ex}. Controlla che il mio ruolo sia in cima e abbia Amministratore."
+            summary = f"❌ Diçka shkoi keq: {ex}. Kontrollo që roli im të jetë në krye dhe të ketë Administrator."
         try:
             await inter.user.send(summary)
         except discord.HTTPException:
             pass
 
-    @discord.ui.button(label="Annulla", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Anulo", style=discord.ButtonStyle.secondary)
     async def cancel(self, inter: discord.Interaction, _b: discord.ui.Button):
         self.stop()
-        await inter.response.edit_message(content="Annullato, non ho toccato niente.", view=None)
+        await inter.response.edit_message(content="U anulua, nuk preka asgjë.", view=None)
 
 
-@tree.command(name="setupserver", description="Cancella tutto e ricrea il server della community da zero")
-@app_commands.describe(nome="Nome della community nei testi di benvenuto e regole (di default il nome del server)")
+@tree.command(name="rindertoserverin", description="Fshin gjithçka dhe rikrijon serverin e komunitetit nga e para")
+@app_commands.rename(nome="emri")
+@app_commands.describe(nome="Emri i komunitetit në tekstet e mirëseardhjes dhe rregullave (si parazgjedhje emri i serverit)")
 @app_commands.default_permissions(administrator=True)
 async def setupserver(inter: discord.Interaction, nome: str | None = None):
     if not inter.guild.me.guild_permissions.administrator:
         await inter.response.send_message(
-            "Mi serve il permesso **Amministratore** e il mio ruolo deve essere **in cima** alla lista ruoli.",
+            "Më duhet leja **Administrator** dhe roli im duhet të jetë **në krye** të listës së roleve.",
             ephemeral=True)
         return
     await inter.response.send_message(
-        "⚠️ **Attenzione:** cancello **tutti i canali e le categorie** del server, con i loro messaggi, "
-        "e ricreo tutto da zero: ruoli, permessi, verifica FACEIT, league e classifiche.\n"
-        "I giocatori collegati e i punti della league restano salvati. Continuo?",
+        "⚠️ **Kujdes:** fshij **të gjitha kanalet dhe kategoritë** e serverit, me mesazhet e tyre, "
+        "dhe rikrijoj gjithçka nga e para: rolet, lejet, verifikimin FACEIT, ligën dhe renditjet.\n"
+        "Lojtarët e lidhur dhe pikët e ligës mbeten të ruajtura. Të vazhdoj?",
         view=ConfirmRebuild(inter.user.id, nome or inter.guild.name), ephemeral=True)
 
 
@@ -1106,9 +1112,9 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
                             await m.delete()
                 except (discord.HTTPException, AttributeError):
                     pass
-            for board, drop in (("league", db.drop_league_board), ("classifica-elo", db.drop_leaderboard)):
+            for board, drop in ((CH["league"], db.drop_league_board), (CH["classifica-elo"], db.drop_leaderboard)):
                 if cname == board:
-                    rec_b = db.league_board(guild.id) if board == "league" else db.leaderboard(guild.id)
+                    rec_b = db.league_board(guild.id) if board == CH["league"] else db.leaderboard(guild.id)
                     if rec_b:
                         try:
                             await (await chan.fetch_message(rec_b[1])).delete()
@@ -1133,20 +1139,21 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
         except discord.HTTPException:
             pass
         db.drop_banner_msg(guild.id, chan.id)
-        report["fixed"].append(f"tolto banner #{cname}")
+        report["fixed"].append(f"u hoq banneri #{cname}")
 
     # Bot-written content (welcome, rules, ...): posted once, then edited whenever the text changes
     def cid(n):
         return ch[n].id if n in ch else 0
-    fmt = dict(name=name, rules=cid("regole"), verify=cid("verifica"), league=cid("league"), prizes=cid("premi"),
-               scout=cid("scout"), comandi=cid("comandi"), compagni=cid("cerco-compagni"))
+    fmt = dict(name=name, rules=cid(CH["regole"]), verify=cid(CH["verifica"]), league=cid(CH["league"]),
+               prizes=cid(CH["premi"]), scout=cid(CH["scout"]), comandi=cid(CH["comandi"]),
+               compagni=cid(CH["cerco-compagni"]))
     profiles = {c[1]: c[2] for c in _layout_channels()}
     for cname, text in server_layout.CONTENT.items():
         if cname not in ch:
             continue
         chan = ch[cname]
         body = text.format(**fmt)
-        view = VerifyView(faceit_emoji(guild, "✅")) if cname == "verifica" else None
+        view = VerifyView(faceit_emoji(guild, "✅")) if cname == CH["verifica"] else None
         # the verify button's emoji is part of the message too
         h = hashlib.sha1((body + (str(view.verify.emoji) if view else "")).encode()).hexdigest()
         rec = db.content_msg(guild.id, chan.id)
@@ -1172,11 +1179,11 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
         if msg is not None:
             if msg.content != body or view:
                 await msg.edit(content=body, **({"view": view} if view else {}))
-                report["fixed"].append(f"testo #{cname}")
+                report["fixed"].append(f"teksti #{cname}")
         else:
             msg = await chan.send(body, **({"view": view} if view else {}))
             if cname not in fresh:
-                report["created"].append(f"testo #{cname}")
+                report["created"].append(f"teksti #{cname}")
             if profiles.get(cname) == "members":
                 # Members chat here: pin the guide so it stays reachable
                 try:
@@ -1186,17 +1193,17 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
         db.set_content_msg(guild.id, chan.id, msg.id, h)
 
     # Features wired to the layout channels
-    if "partite" in ch:
-        db.set_channel(guild.id, ch["partite"].id)
+    if CH["partite"] in ch:
+        db.set_channel(guild.id, ch[CH["partite"]].id)
     lb = db.league_board(guild.id)
-    if "league" in ch and (not lb or client.get_channel(lb[0]) is None or "league" in fresh):
-        msg = await ch["league"].send("Preparo la classifica della league…")
-        db.set_league_board(guild.id, ch["league"].id, msg.id)
+    if CH["league"] in ch and (not lb or client.get_channel(lb[0]) is None or CH["league"] in fresh):
+        msg = await ch[CH["league"]].send("Po përgatis renditjen e ligës…")
+        db.set_league_board(guild.id, ch[CH["league"]].id, msg.id)
         await update_league_board(guild)
     eb = db.leaderboard(guild.id)
-    if "classifica-elo" in ch and (not eb or client.get_channel(eb[0]) is None or "classifica-elo" in fresh):
-        msg = await ch["classifica-elo"].send("Preparo la classifica elo…")
-        db.set_leaderboard(guild.id, ch["classifica-elo"].id, msg.id)
+    if CH["classifica-elo"] in ch and (not eb or client.get_channel(eb[0]) is None or CH["classifica-elo"] in fresh):
+        msg = await ch[CH["classifica-elo"]].send("Po përgatis renditjen elo…")
+        db.set_leaderboard(guild.id, ch[CH["classifica-elo"]].id, msg.id)
         await update_leaderboard(guild)
     db.set_level_roles(guild.id, True)
     report["channels"] = ch
@@ -1210,22 +1217,22 @@ async def sync_server(guild: discord.Guild, founder: discord.Member | None = Non
 def _report_text(report: dict) -> str:
     lines = []
     if report["created"]:
-        lines.append("🆕 **Creati:** " + ", ".join(report["created"]))
+        lines.append("🆕 **U krijuan:** " + ", ".join(report["created"]))
     if report["fixed"]:
-        lines.append("🔧 **Sistemati:** " + ", ".join(report["fixed"]))
+        lines.append("🔧 **U rregulluan:** " + ", ".join(report["fixed"]))
     if report["extra"]:
-        lines.append("ℹ️ **Nel server ma non nel layout** (non li tocco): " + ", ".join(report["extra"]))
-    return "\n".join(lines) or "Tutto già in ordine, nessuna modifica."
+        lines.append("ℹ️ **Në server, por jo në layout** (nuk i prek): " + ", ".join(report["extra"]))
+    return "\n".join(lines) or "Gjithçka në rregull, asnjë ndryshim."
 
 
-@tree.command(name="sincronizza", description="Crea le stanze e i ruoli mancanti dal layout, senza cancellare niente")
+@tree.command(name="sinkronizo", description="Krijon kanalet dhe rolet që mungojnë nga layout-i, pa fshirë asgjë")
 @app_commands.default_permissions(administrator=True)
 async def sincronizza(inter: discord.Interaction):
     await inter.response.defer(ephemeral=True)
     try:
         report = await sync_server(inter.guild)
     except discord.Forbidden:
-        await inter.followup.send("Mi servono **Amministratore** e il mio ruolo **in cima** alla lista.", ephemeral=True)
+        await inter.followup.send("Më duhet **Administrator** dhe roli im **në krye** të listës.", ephemeral=True)
         return
     await inter.followup.send(_report_text(report)[:1900], ephemeral=True)
 
@@ -1242,9 +1249,9 @@ async def sync_all_managed():
             log.exception("layout sync failed in %s", guild_id)
             continue
         if report["created"] or report["fixed"]:
-            staff = report["channels"].get("staff-chat")
+            staff = report["channels"].get(CH["staff-chat"])
             if staff:
-                await staff.send("🔄 **Layout aggiornato dopo il riavvio**\n" + _report_text(report)[:1800])
+                await staff.send("🔄 **Layout-i u përditësua pas rinisjes**\n" + _report_text(report)[:1800])
 
 
 async def rebuild_server(guild: discord.Guild, founder: discord.Member, name: str) -> str:
@@ -1274,16 +1281,16 @@ async def rebuild_server(guild: discord.Guild, founder: discord.Member, name: st
                 pass
     try:
         await sync_guild_levels(guild)
-        roles_note = "🎨 Ruoli dei livelli FACEIT attivi."
+        roles_note = "🎨 Rolet e niveleve FACEIT janë aktive."
     except discord.Forbidden:
-        roles_note = "⚠️ Sposta il mio ruolo **in cima** alla lista ruoli, poi rilancia /setupserver."
-    login_note = ("🔐 Verifica con FACEIT attiva." if oauth.enabled() else
-                  "⚠️ La verifica con FACEIT **non è ancora configurata**: finché non lo è, nessuno può entrare.")
+        roles_note = "⚠️ Vendos rolin tim **në krye** të listës së roleve, pastaj nise përsëri /rindertoserverin."
+    login_note = ("🔐 Verifikimi me FACEIT është aktiv." if oauth.enabled() else
+                  "⚠️ Verifikimi me FACEIT **nuk është konfiguruar ende**: deri atëherë askush nuk mund të hyjë.")
     names = [c[1] for c in _layout_channels()]
-    summary = (f"✅ **{guild.name} è pronto!**\n"
-               f"Canali: {', '.join('#' + c for c in names)}\n{roles_note}\n{login_note}\n"
-               f"Chi entra vede solo benvenuto, regole e verifica finché non si verifica con FACEIT.")
-    staff = report["channels"].get("staff-chat")
+    summary = (f"✅ **{guild.name} është gati!**\n"
+               f"Kanalet: {', '.join('#' + c for c in names)}\n{roles_note}\n{login_note}\n"
+               f"Kush hyn sheh vetëm mirëseardhjen, rregullat dhe verifikimin derisa të verifikohet me FACEIT.")
+    staff = report["channels"].get(CH["staff-chat"])
     if staff:
         await staff.send(summary)
     return summary
@@ -1323,7 +1330,7 @@ async def ban_check():
         if not _ban_keys_logged:
             log.info("BAN-CHECK ban fields: %s", sorted(newest.keys()))
             _ban_keys_logged = True
-        reason = newest.get("reason") or newest.get("type") or "motivo non indicato"
+        reason = newest.get("reason") or newest.get("type") or "arsyeja nuk tregohet"
         channel_id = db.channel(guild_id)
         channel = client.get_channel(channel_id) if channel_id else None
         db.mark_announced(guild_id, match_id, pid)
@@ -1331,9 +1338,9 @@ async def ban_check():
             continue
         day = it_date(played_at)
         await channel.send(
-            f"⚠️ **{nick}**, che avete affrontato su **{map_name}** il {day}, "
-            f"è stato **bannato da FACEIT**. Motivo: *{reason}*.\n"
-            f"<https://www.faceit.com/it/cs2/room/{match_id}>"
+            f"⚠️ **{nick}**, me të cilin keni luajtur në **{map_name}** më {day}, "
+            f"**u ndalua nga FACEIT**. Arsyeja: *{reason}*.\n"
+            f"<https://www.faceit.com/en/cs2/room/{match_id}>"
         )
 
 

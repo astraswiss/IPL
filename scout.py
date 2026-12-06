@@ -186,33 +186,33 @@ def threat(p: dict) -> float:
 
 
 def notes(players: list[dict], groups) -> list[str]:
-    """Short Italian tips shown under the scout image."""
+    """Short Albanian tips shown under the scout image."""
     out = []
     top = max(players, key=threat, default=None)
     if top and (top.get("recent") or {}).get("kd"):
         r = top["recent"]
         adr = f", ADR {r['adr']:.0f}" if r.get("adr") else ""
-        out.append(f"Il più pericoloso è {top['nickname']}: K/D {r['kd']:.2f}{adr} nelle ultime {r['n']}.")
+        out.append(f"Më i rrezikshmi është {top['nickname']}: K/D {r['kd']:.2f}{adr} në {r['n']} ndeshjet e fundit.")
     for letter, (members, c) in zip("ABC", groups):
-        out.append(f"Party {letter}: {', '.join(members)} ({c} partite insieme).")
+        out.append(f"Party {letter}: {', '.join(members)} ({c} ndeshje bashkë).")
     for p in players:
         if p["smurf"]:
-            out.append(f"Possibile smurf: {p['nickname']} ({p['matches']} partite, livello {p['level']}).")
+            out.append(f"Smurf i mundshëm: {p['nickname']} ({p['matches']} ndeshje, niveli {p['level']}).")
     hot = [p["nickname"] for p in players if len(p["form"]) >= 5 and sum(p["form"]) >= 4]
     cold = [p["nickname"] for p in players if len(p["form"]) >= 5 and sum(p["form"]) <= 1]
     if hot:
-        out.append(f"In forma (4+ vittorie nelle ultime 5): {', '.join(hot)}.")
+        out.append(f"Në formë (4+ fitore në 5 të fundit): {', '.join(hot)}.")
     if cold:
-        out.append(f"In crisi (4+ sconfitte nelle ultime 5): {', '.join(cold)}.")
+        out.append(f"Në krizë (4+ humbje në 5 të fundit): {', '.join(cold)}.")
     return out[:5]
 
 
 def player_line(p: dict) -> str:
     best, worst = best_worst(p)
-    parts = [f"Livello {p['level'] or '?'} · {p['elo'] or '?'} elo",
-             f"{p['matches']} partite · {p['winrate']:.0f}% vittorie · K/D {p['kd']:.2f}"]
+    parts = [f"Niveli {p['level'] or '?'} · {p['elo'] or '?'} elo",
+             f"{p['matches']} ndeshje · {p['winrate']:.0f}% fitore · K/D {p['kd']:.2f}"]
     if p["form"]:
-        parts.append("forma `" + "".join("V" if w else "S" for w in p["form"]) + "`")
+        parts.append("forma `" + "".join("F" if w else "H" for w in p["form"]) + "`")
     line = f"**{p['nickname']}**" + (" 🕵️ **SMURF?**" if p["smurf"] else "") + "\n" + " · ".join(parts)
     if best and worst:
         line += (f"\n↑ {best[0]} {best[1]['winrate']:.0f}% ({best[1]['matches']})"

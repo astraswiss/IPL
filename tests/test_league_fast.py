@@ -5,6 +5,7 @@ sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]
 os.environ.update(DISCORD_TOKEN="x", FACEIT_API_KEY="y", DB_PATH="/tmp/t_fast.db")
 if os.path.exists("/tmp/t_fast.db"): os.remove("/tmp/t_fast.db")
 import bot
+from server_layout import CH
 G = 1
 bot.db.link(G, 100, "p1", "Anna"); bot.db.link(G, 200, "p2", "Beppe"); bot.db.link(G, 300, "p3", "Carlo")
 def item(mid, winner, finished_at, f1=("p1", "p2"), f2=("x1", "p3")):
@@ -40,13 +41,13 @@ class Owner:
         sent.setdefault("dm", []).append((content, file.filename, file.fp.read()[:4]))
 class Guild:
     id = G; name = "IPL"; chunked = False; owner = Owner(); owner_id = 1
-    text_channels = [Ch("premi"), Ch("storico-league")]
+    text_channels = [Ch(CH["premi"]), Ch(CH["storico-league"])]
     def get_member(s, u): return None
 bot.db.set_channel(G, 99)
-bot.client.get_channel = lambda c: Ch("partite")
+bot.client.get_channel = lambda c: Ch(CH["partite"])
 bot.client.get_guild = lambda g: Guild()
 asyncio.run(bot.league_month_end.coro())
-assert sent["premi"][0][2] == b"\x89PNG" and "finita" in sent["premi"][0][0]
-assert sent["storico-league"][0][1] == f"league-{prev}.png" and sent["storico-league"][0][2] == b"\x89PNG"
-assert sent["dm"][0][2] == b"\x89PNG" and "Carlo · 15 punti" in sent["dm"][0][0], sent["dm"]
+assert sent[CH["premi"]][0][2] == b"\x89PNG" and "mbaroi" in sent[CH["premi"]][0][0]
+assert sent[CH["storico-league"]][0][1] == f"league-{prev}.png" and sent[CH["storico-league"]][0][2] == b"\x89PNG"
+assert sent["dm"][0][2] == b"\x89PNG" and "Carlo · 15 pikë" in sent["dm"][0][0], sent["dm"]
 print("fast league + archive ok")

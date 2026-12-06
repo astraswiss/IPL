@@ -16,7 +16,7 @@ LEVEL_COLORS = {
 
 
 def role_name(level: int) -> str:
-    return f"FACEIT Livello {level}"
+    return f"FACEIT Niveli {level}"
 
 
 def old_role_name(level: int) -> str:

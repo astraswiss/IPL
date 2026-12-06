@@ -32,16 +32,16 @@ async def main():
         text, kw = out[-1]
         assert kw.get("ephemeral"), "must be private"
         print(f"--- user {uid}\n{text}")
-    assert "1° su 2" in out[1][0] and "30 punti" in out[1][0]
-    assert "Ti mancano **16 punti**" in out[3][0]
-    assert "nessuna partita" in out[5][0] and "3° su 3" in out[5][0]
-    assert "verificati" in out[7][0]
+    assert "vendi 1 nga 2" in out[1][0] and "30 pikë" in out[1][0]
+    assert "Të duhen edhe **16 pikë**" in out[3][0]
+    assert "asnjë ndeshje" in out[5][0] and "vendi 3 nga 3" in out[5][0]
+    assert "verifikohu" in out[7][0]
     # /rank utente: someone else's position
     await bot.rank.callback(inter(3), Member(2, "BeppeDiscord"))
     text, kw = out[-1]; print(f"--- user 3 looks at 2\n{text}")
-    assert kw.get("ephemeral") and "Le classifiche di Beppe" in text and "Gli mancano **16 punti**" in text
+    assert kw.get("ephemeral") and "Renditjet e Beppe" in text and "I duhen edhe **16 pikë**" in text
     await bot.rank.callback(inter(1), Member(99, "Zio"))
-    assert "Zio non ha ancora collegato FACEIT" in out[-1][0]
+    assert "Zio nuk e ka lidhur ende FACEIT" in out[-1][0]
     await bot.rank.callback(inter(1), Member(1, "Anna"))
-    assert "Le tue classifiche" in out[-1][0]
+    assert "Renditjet e tua" in out[-1][0]
 asyncio.run(main())

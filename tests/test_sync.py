@@ -4,7 +4,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.update(DISCORD_TOKEN="x", FACEIT_API_KEY="y", DB_PATH="/tmp/test_sync.db")
 if os.path.exists("/tmp/test_sync.db"): os.remove("/tmp/test_sync.db")
-import bot, discord, discord, server_layout
+import bot, discord, server_layout
+CHN = server_layout.CH
 ids = itertools.count(1000); CH = {}
 MSGS = {}
 class Author: id = 1
@@ -82,7 +83,7 @@ async def main():
     n0 = len(g.channels); print("after rebuild:", n0, "channels, general gone:", all(c.name != "general" for c in g.channels))
     r = await bot.sync_server(g); print("resync:", bot._report_text(r))
     assert [e.name for e in g.emojis] == ["faceit"], g.emojis   # uploaded once, not twice
-    ver = next(c for c in g.text_channels if c.name == "verifica")
+    ver = next(c for c in g.text_channels if c.name == CHN["verifica"])
     vmsg = [m for m in ver.sent if m.content][-1]
     assert vmsg.view and str(vmsg.view.verify.emoji).startswith("<:faceit:"), vmsg.view
     # add an event room + a voice room to the layout and an unknown channel to the server
@@ -94,39 +95,39 @@ async def main():
     assert any(c.name == "random-stuff" for c in g.channels), "sync must never delete"
     r = await bot.sync_server(g); print("third sync:", bot._report_text(r))
     # change the welcome text in the layout: the existing message must be edited, not duplicated
-    server_layout.CONTENT["benvenuto"] = "# Nuovo benvenuto in {name}!"
+    server_layout.CONTENT[CHN["benvenuto"]] = "# Nuovo benvenuto in {name}!"
     r = await bot.sync_server(g); print("after text change:", bot._report_text(r))
-    welcome = next(c for c in g.text_channels if c.name == "benvenuto")
+    welcome = next(c for c in g.text_channels if c.name == CHN["benvenuto"])
     texts = [m for m in welcome.sent if m.content]
     assert len(texts) == 1 and texts[0].content == "# Nuovo benvenuto in IPL!", [m.content for m in welcome.sent]
     # guides in rooms where members write are pinned; read-only rooms are not
     by = {c.name: c for c in g.text_channels}
-    assert by["scout"].sent[0].pinned and by["comandi"].sent[0].pinned and by["cerco-compagni"].sent[0].pinned
-    assert not any(m.pinned for m in by["regole"].sent)
-    assert f"<#{by['scout'].id}>" in by["comandi"].sent[0].content
-    assert all(any(c.name == v for c in g.voice_channels) for v in ("Lobby", "Partita 1", "Partita 2", "Partita 3"))
+    assert by["scout"].sent[0].pinned and by[CHN["comandi"]].sent[0].pinned and by[CHN["cerco-compagni"]].sent[0].pinned
+    assert not any(m.pinned for m in by[CHN["regole"]].sent)
+    assert f"<#{by['scout'].id}>" in by[CHN["comandi"]].sent[0].content
+    assert all(any(c.name == v for c in g.voice_channels) for v in ("Lobby", "Ndeshja 1", "Ndeshja 2", "Ndeshja 3"))
     # older server: #scout already holds a bot reply to /scout -> keep it, post and pin a new guide
     class Guild2(Guild): id = 2
     g2 = Guild2(); bot.client.get_guild = lambda i: g2
-    server_layout.CONTENT["benvenuto"] = server_layout.WELCOME   # the real welcome links #cerco-compagni
+    server_layout.CONTENT[CHN["benvenuto"]] = server_layout.WELCOME   # the real welcome links #cerco-compagni
     await bot.sync_server(g2)
     by2 = {c.name: c for c in g2.text_channels}
-    assert f"<#{by2['cerco-compagni'].id}>" in [m for m in by2["benvenuto"].sent if m.content][0].content
+    assert f"<#{by2[CHN['cerco-compagni']].id}>" in [m for m in by2[CHN["benvenuto"]].sent if m.content][0].content
     sc = next(c for c in g2.text_channels if c.name == "scout")
     MSGS.pop(sc.sent[0].id); sc.sent.clear()          # forget the guide: as if the server predates it
     bot.db.c.execute("DELETE FROM content_msgs WHERE channel_id=?", (sc.id,)); bot.db.c.commit()
     old = Msg("Non trovo questa partita su FACEIT.", interaction=object(), chan=sc); sc.sent.append(old)
     await bot.sync_server(g2)
     assert old.content == "Non trovo questa partita su FACEIT.", "a /scout answer must never be overwritten"
-    assert len(sc.sent) == 2 and sc.sent[1].pinned and "Come usare lo scout" in sc.sent[1].content
+    assert len(sc.sent) == 2 and sc.sent[1].pinned and "Si ta përdorësh scout-in" in sc.sent[1].content
     print("pinned guides and /scout replies: OK")
 asyncio.run(main())
 
 async def banners():
-    w = next(c for c in g.text_channels if c.name == "benvenuto")
+    w = next(c for c in g.text_channels if c.name == CHN["benvenuto"])
     print("benvenuto order:", [m.file or m.content[:20] for m in w.sent])
     assert w.sent[0].file == "benvenuto.gif" and w.sent[1].content, "banner must be on top"
-    lg = next(c for c in g.text_channels if c.name == "league")
+    lg = next(c for c in g.text_channels if c.name == CHN["league"])
     print("league order:", [m.file or m.content[:25] for m in lg.sent])
     assert not [m for m in lg.sent if m.file == "league.png" and not m.content], "no banner in #league"
     r = await bot.sync_server(g); print("banner resync:", bot._report_text(r))
@@ -136,17 +137,17 @@ async def banner_added_later():
     # existing server without banners: forget them, remove the images, sync again
     bot.db.c.execute("DELETE FROM banner_msgs"); bot.db.c.commit()
     for c in g.text_channels:
-        for m in [m for m in c.sent if m.file and not m.content and c.name != "league"]:
+        for m in [m for m in c.sent if m.file and not m.content and c.name != CHN["league"]]:
             await m.delete()
     r = await bot.sync_server(g); print("added later:", bot._report_text(r).splitlines()[0][:90])
-    w = next(c for c in g.text_channels if c.name == "benvenuto")
+    w = next(c for c in g.text_channels if c.name == CHN["benvenuto"])
     assert w.sent[0].file == "benvenuto.gif" and w.sent[-1].content, [m.file or m.content[:10] for m in w.sent]
     # a banner that leaves the layout is deleted from its channel
-    server_layout.BANNERS["regole"], saved = None, server_layout.BANNERS["regole"]
-    del server_layout.BANNERS["regole"]
+    server_layout.BANNERS[CHN["regole"]], saved = None, server_layout.BANNERS[CHN["regole"]]
+    del server_layout.BANNERS[CHN["regole"]]
     r = await bot.sync_server(g); print("removed:", [x for x in r["fixed"] if "banner" in x])
-    rg = next(c for c in g.text_channels if c.name == "regole")
+    rg = next(c for c in g.text_channels if c.name == CHN["regole"])
     assert not [m for m in rg.sent if m.file], "banner must be gone"
-    server_layout.BANNERS["regole"] = saved
+    server_layout.BANNERS[CHN["regole"]] = saved
     print("order ok after adding banners later")
 asyncio.run(banner_added_later())
